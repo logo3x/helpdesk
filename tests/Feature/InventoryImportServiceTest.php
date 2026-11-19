@@ -267,3 +267,45 @@ it('dry-run no persiste cambios', function () {
     expect($report['created'])->toBe(1);
     expect(Asset::where('asset_tag', 'DRYRUN-1')->exists())->toBeFalse();
 });
+
+it('importa la plantilla oficial aunque traiga la hoja de instrucciones', function () {
+    $sp = app(InventoryTemplateService::class)->build();
+    $sheet = $sp->getSheetByName('Inventario');
+
+    $values = ['TAG' => 'TAG-OFICIAL-1', 'Serial' => 'SER-OFICIAL-1', 'Tipo Activo' => 'laptop', 'Estado' => 'active', 'Linea' => 'N/A', 'IMEI' => 'N/A'];
+    $headers = $sheet->rangeToArray('A1:'.$sheet->getHighestDataColumn().'1')[0];
+    foreach ($headers as $i => $header) {
+        $sheet->setCellValueExplicit([$i + 1, 2], $values[$header] ?? '', DataType::TYPE_STRING);
+    }
+
+    $tmp = tempnam(sys_get_temp_dir(), 'inv_').'.xlsx';
+    (new Xlsx($sp))->save($tmp);
+
+    $report = app(InventoryImportService::class)->importFromFile($tmp);
+    unlink($tmp);
+
+    expect($sp->getSheetCount())->toBeGreaterThan(1)
+        ->and($report['created'])->toBe(1)
+        ->and($report['errors'])->toBe([]);
+
+    $asset = Asset::where('asset_tag', 'TAG-OFICIAL-1')->firstOrFail();
+    expect($asset->phone_line)->toBeNull()
+        ->and($asset->imei)->toBeNull();
+});
+
+it('lee la hoja Inventario aunque no sea la primera', function () {
+    $sp = new Spreadsheet;
+    $sp->getActiveSheet()->setTitle('Instrucciones')->setCellValue('A1', 'Lee esto primero')->setCellValue('A2', 'Texto');
+
+    $data = $sp->createSheet()->setTitle('Inventario');
+    $data->fromArray([['TAG', 'Serial', 'Tipo Activo'], ['TAG-SEGUNDA', 'SER-SEGUNDA', 'laptop']]);
+
+    $tmp = tempnam(sys_get_temp_dir(), 'inv_').'.xlsx';
+    (new Xlsx($sp))->save($tmp);
+
+    $report = app(InventoryImportService::class)->importFromFile($tmp);
+    unlink($tmp);
+
+    expect($report['created'])->toBe(1)
+        ->and(Asset::where('asset_tag', 'TAG-SEGUNDA')->exists())->toBeTrue();
+});

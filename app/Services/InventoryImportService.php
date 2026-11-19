@@ -14,7 +14,9 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 use Maatwebsite\Excel\Concerns\ToArray;
 use Maatwebsite\Excel\Concerns\WithHeadingRow;
+use Maatwebsite\Excel\Concerns\WithMultipleSheets;
 use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date;
 
 /**
@@ -158,11 +160,15 @@ class InventoryImportService
     }
 
     /**
+     * Lee solo la hoja de datos. La plantilla oficial trae también la
+     * hoja "Instrucciones": si se importaran todas, la última pisaría a
+     * la de inventario y no se cargaría ningún activo.
+     *
      * @return array<int, array<string, mixed>>
      */
     protected function readRows(string $absolutePath): array
     {
-        $importer = new class implements ToArray, WithHeadingRow
+        $sheetImporter = new class implements ToArray, WithHeadingRow
         {
             /** @var array<int, array<string, mixed>> */
             public array $rows = [];
@@ -173,9 +179,40 @@ class InventoryImportService
             }
         };
 
-        Excel::import($importer, $absolutePath);
+        $dataSheet = $this->dataSheetName($absolutePath);
 
-        return $importer->rows;
+        Excel::import(new class($dataSheet, $sheetImporter) implements WithMultipleSheets
+        {
+            public function __construct(
+                protected string|int $sheet,
+                protected object $sheetImporter,
+            ) {}
+
+            /** @return array<string|int, object> */
+            public function sheets(): array
+            {
+                return [$this->sheet => $this->sheetImporter];
+            }
+        }, $absolutePath);
+
+        return $sheetImporter->rows;
+    }
+
+    /**
+     * Hoja con los activos: la llamada "Inventario" (sin importar
+     * mayúsculas ni espacios) o, si no existe, la primera del archivo.
+     */
+    protected function dataSheetName(string $absolutePath): string|int
+    {
+        $names = IOFactory::createReaderForFile($absolutePath)->listWorksheetNames($absolutePath);
+
+        foreach ($names as $name) {
+            if (Str::lower(trim($name)) === 'inventario') {
+                return $name;
+            }
+        }
+
+        return 0;
     }
 
     /**
@@ -194,7 +231,15 @@ class InventoryImportService
                 continue;
             }
 
-            $normalized[$canonical] = is_string($value) ? trim($value) : $value;
+            $value = is_string($value) ? trim($value) : $value;
+
+            // "N/A", "NA" o "-" significan "no aplica": se tratan como vacío
+            // para no guardar ese texto en línea, IMEI, observación, etc.
+            if (is_string($value) && in_array(Str::upper($value), ['N/A', 'NA', 'N.A.', '-'], true)) {
+                $value = null;
+            }
+
+            $normalized[$canonical] = $value;
         }
 
         return $normalized;

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Widgets;
 
+use App\Enums\TicketStatus;
 use App\Filament\Concerns\HasHelpLabels;
 use App\Filament\Resources\Tickets\TicketResource;
 use App\Filament\Resources\Users\UserResource;
@@ -35,7 +36,7 @@ class AdminStatsWidget extends StatsOverviewWidget
 
         // URLs base con el shape de tableFilters que Filament v5 espera.
         $ticketsBase = TicketResource::getUrl('index');
-        $openStatuses = ['nuevo', 'asignado', 'en_progreso', 'pendiente_cliente', 'reabierto'];
+        $openStatuses = array_map(fn (TicketStatus $status): string => $status->value, TicketStatus::openCases());
 
         return [
             Stat::make('Tickets abiertos', $openTickets)

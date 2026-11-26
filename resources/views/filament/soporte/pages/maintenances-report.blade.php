@@ -244,7 +244,7 @@
         <div class="mr-card mr-kpi-warning">
             <div class="mr-kpi-label">Vencidos sin cerrar</div>
             <div class="mr-kpi-value">{{ $kpi['vencidos'] }}</div>
-            <div class="mr-kpi-hint">Pendientes con fecha pasada</div>
+            <div class="mr-kpi-hint">Pendientes con fecha pasada{{ ($kpi['por_aprobar'] ?? 0) > 0 ? ' · '.$kpi['por_aprobar'].' por aprobar' : '' }}</div>
         </div>
     </div>
 
@@ -253,6 +253,7 @@
         'Cumplidos' => collect($monthly)->sum('cumplidos'),
         'No cumplidos' => collect($monthly)->sum('no_cumplidos'),
         'Pendientes' => collect($monthly)->sum('pendientes'),
+        'Por aprobar' => collect($monthly)->sum('por_aprobar'),
     ])
     <div class="mr-charts">
         {{-- Distribución por estado --}}
@@ -431,7 +432,7 @@
                             labels: @json(array_keys($statusTotals)),
                             datasets: [{
                                 data: @json(array_values($statusTotals)),
-                                backgroundColor: ['rgb(22 163 74)', 'rgb(220 38 38)', 'rgb(161 161 170)'],
+                                backgroundColor: ['rgb(22 163 74)', 'rgb(220 38 38)', 'rgb(161 161 170)', 'rgb(217 119 6)'],
                             }],
                         },
                         options: pieOptions,

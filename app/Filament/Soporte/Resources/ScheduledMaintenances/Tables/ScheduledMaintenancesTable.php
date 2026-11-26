@@ -4,6 +4,7 @@ namespace App\Filament\Soporte\Resources\ScheduledMaintenances\Tables;
 
 use App\Enums\MaintenanceFrequency;
 use App\Enums\MaintenanceStatus;
+use App\Filament\Soporte\Resources\ScheduledMaintenances\Actions\MaintenanceApprovalActions;
 use App\Models\ScheduledMaintenance;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
@@ -99,11 +100,7 @@ class ScheduledMaintenancesTable
             ->filters([
                 SelectFilter::make('status')
                     ->label('Estado')
-                    ->options([
-                        MaintenanceStatus::Pendiente->value => 'Pendiente',
-                        MaintenanceStatus::Cumplido->value => 'Cumplido',
-                        MaintenanceStatus::NoCumplido->value => 'No cumplido',
-                    ]),
+                    ->options(MaintenanceStatus::options()),
 
                 SelectFilter::make('frequency')
                     ->label('Frecuencia')
@@ -134,6 +131,9 @@ class ScheduledMaintenancesTable
             ])
             ->defaultSort('scheduled_at', 'asc')
             ->recordActions([
+                MaintenanceApprovalActions::approve()->button(),
+                MaintenanceApprovalActions::reject()->button(),
+
                 EditAction::make()
                     ->label('Editar')
                     ->icon('heroicon-o-pencil-square')

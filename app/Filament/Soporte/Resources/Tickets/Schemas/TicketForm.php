@@ -7,9 +7,11 @@ use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
 use App\Enums\TicketUrgency;
 use App\Models\Category;
+use App\Models\Ticket;
 use App\Models\TicketTemplate;
 use App\Models\User;
 use App\Services\TicketAttachmentService;
+use App\Services\TicketService;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\MarkdownEditor;
@@ -154,7 +156,12 @@ class TicketForm
                             ->options(TicketStatus::class)
                             ->default(TicketStatus::Nuevo)
                             ->required()
-                            ->disabledOn('create'),
+                            ->disableOptionWhen(fn (string $value, ?Ticket $record): bool => self::isStatusOptionLocked($value, $record))
+                            ->disabled(fn (string $operation, ?Ticket $record): bool => $operation === 'create'
+                                || $record?->status === TicketStatus::PorAprobar)
+                            ->helperText(fn (?Ticket $record): ?string => $record?->status === TicketStatus::PorAprobar
+                                ? 'La resolución espera la aprobación del coordinador: usa "Aprobar resolución" o "Devolver al agente".'
+                                : null),
                     ])
                     ->columns(2)
                     ->collapsible()
@@ -239,6 +246,29 @@ class TicketForm
     /**
      * Keep the "priority" field in sync with impact × urgency.
      */
+    /**
+     * El estado "Por aprobar" solo se alcanza con el botón Resolver, y quien
+     * requiere aprobación no puede marcar Resuelto/Cerrado desde el
+     * formulario (se saltaría al coordinador). El estado actual del ticket
+     * nunca se bloquea para que el formulario se pueda guardar.
+     */
+    protected static function isStatusOptionLocked(string $value, ?Ticket $record): bool
+    {
+        if ($record?->status?->value === $value) {
+            return false;
+        }
+
+        if ($value === TicketStatus::PorAprobar->value) {
+            return true;
+        }
+
+        $user = auth()->user();
+
+        return $user instanceof User
+            && in_array($value, [TicketStatus::Resuelto->value, TicketStatus::Cerrado->value], true)
+            && app(TicketService::class)->requiresResolutionApproval($user);
+    }
+
     protected static function recomputePriority(Get $get, Set $set): void
     {
         $impact = $get('impact');

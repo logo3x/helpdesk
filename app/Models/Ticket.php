@@ -65,6 +65,11 @@ class Ticket extends Model implements HasMedia
         'sla_config_id',
         'first_responded_at',
         'resolved_at',
+        'resolution_submitted_at',
+        'resolution_submitted_by_id',
+        'resolution_approved_at',
+        'resolution_approved_by_id',
+        'resolution_rejected_count',
         'closed_at',
         'reopened_at',
         'first_response_due_at',
@@ -84,6 +89,9 @@ class Ticket extends Model implements HasMedia
             'urgency' => TicketUrgency::class,
             'first_responded_at' => 'datetime',
             'resolved_at' => 'datetime',
+            'resolution_submitted_at' => 'datetime',
+            'resolution_approved_at' => 'datetime',
+            'resolution_rejected_count' => 'integer',
             'closed_at' => 'datetime',
             'reopened_at' => 'datetime',
             'first_response_due_at' => 'datetime',
@@ -105,6 +113,18 @@ class Ticket extends Model implements HasMedia
     public function assignee(): BelongsTo
     {
         return $this->belongsTo(User::class, 'assigned_to_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function resolutionSubmittedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'resolution_submitted_by_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function resolutionApprovedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'resolution_approved_by_id');
     }
 
     /** @return BelongsTo<Department, $this> */
@@ -154,12 +174,41 @@ class Ticket extends Model implements HasMedia
      */
     public function scopeOpen(Builder $query): void
     {
-        $query->whereIn('status', [
-            TicketStatus::Nuevo,
-            TicketStatus::Asignado,
-            TicketStatus::EnProgreso,
-            TicketStatus::PendienteCliente,
-            TicketStatus::Reabierto,
-        ]);
+        $query->whereIn('status', TicketStatus::openCases());
+    }
+
+    /**
+     * Tickets con la resolución entregada por el agente y pendiente de
+     * aprobación del coordinador.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeAwaitingApproval(Builder $query): void
+    {
+        $query->where('status', TicketStatus::PorAprobar);
+    }
+
+    /**
+     * Tickets "Por aprobar" que $approver puede aprobar o devolver: todos
+     * para admin/super_admin y los de su departamento para el supervisor.
+     * Mismo criterio que TicketService::canApproveResolution().
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeAwaitingApprovalFor(Builder $query, User $approver): void
+    {
+        $query->where('status', TicketStatus::PorAprobar);
+
+        if ($approver->hasAnyRole(['super_admin', 'admin'])) {
+            return;
+        }
+
+        if ($approver->hasRole('supervisor_soporte') && $approver->department_id !== null) {
+            $query->where('department_id', $approver->department_id);
+
+            return;
+        }
+
+        $query->whereRaw('1 = 0');
     }
 }

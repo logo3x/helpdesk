@@ -18,6 +18,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Aprobación de la resolución por el coordinador
+    |--------------------------------------------------------------------------
+    |
+    | Cuando un usuario con alguno de estos roles (y sin rol de coordinador
+    | o administrador) resuelve un ticket, este queda "Por aprobar": el
+    | solicitante no recibe aviso hasta que el supervisor del departamento
+    | (o un administrador) apruebe la resolución. Si la devuelve, el ticket
+    | vuelve a "En progreso" con el motivo. Mientras espera la aprobación
+    | el SLA no consume plazo: se mide hasta que el agente entregó.
+    |
+    | Con 'enabled' en false todos resuelven directo (comportamiento clásico).
+    */
+    'resolution_approval' => [
+        'enabled' => (bool) env('TICKETS_RESOLUTION_APPROVAL', true),
+        'roles' => ['agente_soporte', 'tecnico_campo'],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Auto-positiva en encuesta de satisfacción
     |--------------------------------------------------------------------------
     |

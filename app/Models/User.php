@@ -11,6 +11,8 @@ use Filament\Models\Contracts\HasName;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -198,5 +200,92 @@ class User extends Authenticatable implements FilamentUser, HasName
             'usuario_final' => 'Usuario',
             default => Str::of($role)->replace('_', ' ')->title()->toString(),
         };
+    }
+
+    /**
+     * Roles operativos cuyo trabajo (mantenimientos, tareas) pasa por
+     * aprobación antes de darse por cerrado.
+     *
+     * @var array<int, string>
+     */
+    public const APPROVAL_REQUIRED_ROLES = ['agente_soporte', 'tecnico_campo'];
+
+    /**
+     * Roles que aprueban trabajo de otros (el supervisor solo dentro de
+     * su departamento; admin/super_admin en cualquiera).
+     *
+     * @var array<int, string>
+     */
+    public const APPROVER_ROLES = ['supervisor_soporte', 'admin', 'super_admin'];
+
+    /**
+     * Regla común de aprobación: el trabajo que entrega este usuario
+     * queda "por aprobar" si es agente o técnico y NO tiene además un
+     * rol aprobador (supervisor, admin o super_admin).
+     */
+    public function requiresCompletionApproval(): bool
+    {
+        return $this->hasAnyRole(self::APPROVAL_REQUIRED_ROLES)
+            && ! $this->hasAnyRole(self::APPROVER_ROLES);
+    }
+
+    /**
+     * ¿Puede este usuario aprobar o devolver el trabajo de $agent?
+     *
+     * - Nadie aprueba su propio trabajo.
+     * - admin/super_admin: siempre.
+     * - supervisor_soporte: solo si el trabajo pertenece a su departamento
+     *   ($departmentId; si es null se usa el departamento del agente).
+     */
+    public function canApproveWorkOf(User $agent, ?int $departmentId): bool
+    {
+        if ($this->is($agent)) {
+            return false;
+        }
+
+        if ($this->hasAnyRole(['super_admin', 'admin'])) {
+            return true;
+        }
+
+        if (! $this->hasRole('supervisor_soporte') || $this->department_id === null) {
+            return false;
+        }
+
+        return (int) $this->department_id === (int) ($departmentId ?? $agent->department_id);
+    }
+
+    /**
+     * Usuarios a notificar cuando hay trabajo por aprobar: supervisores
+     * activos del departamento; si el departamento no tiene supervisor
+     * (o no hay departamento), los administradores.
+     *
+     * @return Collection<int, User>
+     */
+    public static function approversForDepartment(?int $departmentId, ?User $except = null): Collection
+    {
+        $active = fn (Builder $query) => $query->where(fn (Builder $q) => $q
+            ->whereNull('employment_status')
+            ->orWhere('employment_status', '!=', 'terminated'));
+
+        $supervisors = new Collection;
+
+        if ($departmentId !== null) {
+            $supervisors = static::query()
+                ->whereHas('roles', fn (Builder $r) => $r->where('name', 'supervisor_soporte'))
+                ->where('department_id', $departmentId)
+                ->tap($active)
+                ->when($except, fn (Builder $q) => $q->whereKeyNot($except->getKey()))
+                ->get();
+        }
+
+        if ($supervisors->isNotEmpty()) {
+            return $supervisors;
+        }
+
+        return static::query()
+            ->whereHas('roles', fn (Builder $r) => $r->whereIn('name', ['admin', 'super_admin']))
+            ->tap($active)
+            ->when($except, fn (Builder $q) => $q->whereKeyNot($except->getKey()))
+            ->get();
     }
 }

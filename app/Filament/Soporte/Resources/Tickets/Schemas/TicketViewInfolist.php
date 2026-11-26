@@ -225,6 +225,7 @@ class TicketViewInfolist
                                     'asignado' => 'primary',
                                     'en_progreso' => 'warning',
                                     'pendiente_cliente' => 'gray',
+                                    'por_aprobar' => 'warning',
                                     'resuelto' => 'success',
                                     'cerrado' => 'gray',
                                     'reabierto' => 'danger',

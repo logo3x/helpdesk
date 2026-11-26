@@ -78,7 +78,7 @@ trait HasTicketWorkflowActions
                         ->label('Esperar respuesta del cliente')
                         ->helperText('Pausa el SLA. Si el cliente no responde, recibe recordatorios y el ticket se cierra solo a las '
                             .config('tickets.awaiting_customer.close_hours').' horas hábiles (1 jornada).')
-                        ->visible(fn ($get) => ! $get('is_private')),
+                        ->visible(fn ($get) => ! $get('is_private') && $ticket->status !== TicketStatus::PorAprobar),
                 ])
                 ->action(function (array $data) use ($ticket): void {
                     $user = auth()->user();
@@ -102,7 +102,7 @@ trait HasTicketWorkflowActions
                         $fresh = $ticket->fresh();
                         $fresh->requester?->notify(new TicketCommentedNotification($fresh, $comment));
 
-                        if (($data['await_customer'] ?? false) && $fresh->status !== TicketStatus::PendienteCliente) {
+                        if (($data['await_customer'] ?? false) && ! in_array($fresh->status, [TicketStatus::PendienteCliente, TicketStatus::PorAprobar], true)) {
                             $service->pauseSla($fresh);
                         }
                     }
@@ -126,6 +126,7 @@ trait HasTicketWorkflowActions
                 ->color('primary')
                 ->tooltip('Te asigna el ticket y publica un saludo automático al solicitante, que cuenta como primera respuesta del SLA. Úsalo cuando vayas a empezar a trabajar el caso ahora.')
                 ->visible(fn () => $ticket->status->isOpen()
+                    && $ticket->status !== TicketStatus::PorAprobar
                     && auth()->user()?->hasAnyRole(['agente_soporte', 'tecnico_campo'])
                     && $ticket->assigned_to_id !== auth()->id())
                 ->modalHeading('Tomar este ticket')
@@ -221,6 +222,7 @@ trait HasTicketWorkflowActions
                 ->icon('heroicon-o-user-plus')
                 ->color('primary')
                 ->visible(fn () => $ticket->status->isOpen()
+                    && $ticket->status !== TicketStatus::PorAprobar
                     && auth()->user()?->hasAnyRole(['super_admin', 'admin', 'supervisor_soporte']))
                 ->schema([
                     Select::make('assigned_to_id')
@@ -343,14 +345,80 @@ trait HasTicketWorkflowActions
                 ->modalDescription(function (): string {
                     $days = (int) config('tickets.auto_close_days');
                     $daysLabel = $days === 1 ? '1 día' : "{$days} días";
+                    $user = auth()->user();
+
+                    if ($user instanceof User && app(TicketService::class)->requiresResolutionApproval($user)) {
+                        return 'El ticket quedará Por aprobar hasta que tu coordinador revise la resolución. El SLA se detiene ahora y el solicitante recibe el aviso cuando el coordinador la apruebe. '
+                            ."Si no hay novedades, el ticket se cierra solo {$daysLabel} después de la aprobación y se le envía la encuesta de satisfacción.";
+                    }
 
                     return "Se detiene el SLA de resolución y se avisa al solicitante. Si no hay novedades, el ticket se cierra solo {$daysLabel} después y se le envía la encuesta de satisfacción.";
                 })
                 ->action(function () use ($ticket): void {
-                    abort_unless(auth()->user()?->can('update', $ticket), 403);
-                    app(TicketService::class)->resolve($ticket);
-                    Notification::make()->title('Ticket resuelto')->success()->send();
+                    $user = auth()->user();
+                    abort_unless($user?->can('update', $ticket), 403);
+
+                    $resolved = app(TicketService::class)->resolve($ticket, $user);
+
+                    if ($resolved->status === TicketStatus::PorAprobar) {
+                        Notification::make()
+                            ->title('Resolución enviada a aprobación')
+                            ->body('Tu coordinador la revisará antes de avisar al solicitante.')
+                            ->success()
+                            ->send();
+                    } else {
+                        Notification::make()->title('Ticket resuelto')->success()->send();
+                    }
+
                     $this->refreshFormData(['status', 'resolved_at']);
+                }),
+
+            // ── Aprobación de la resolución (coordinador / admin) ──────
+            // Solo visibles mientras el ticket está "Por aprobar" y para
+            // quien puede aprobar (supervisor del depto o administrador).
+            Action::make('approveResolution')
+                ->label('Aprobar resolución')
+                ->icon('heroicon-o-check-badge')
+                ->color('success')
+                ->visible(fn () => self::canApproveResolution($ticket))
+                ->requiresConfirmation()
+                ->modalHeading('Aprobar la resolución')
+                ->modalDescription(fn () => 'El ticket pasa a Resuelto y se avisa al solicitante. El SLA se mide hasta que '
+                    .($ticket->resolutionSubmittedBy?->name ?? 'el agente').' entregó la resolución.')
+                ->modalSubmitActionLabel('Sí, aprobar')
+                ->action(function () use ($ticket): void {
+                    abort_unless(self::canApproveResolution($ticket), 403);
+
+                    app(TicketService::class)->approveResolution($ticket, auth()->user());
+
+                    Notification::make()->title('Resolución aprobada')->body('Se avisó al solicitante y al agente.')->success()->send();
+                    $this->refreshFormData(['status', 'resolved_at']);
+                }),
+
+            Action::make('rejectResolution')
+                ->label('Devolver al agente')
+                ->icon('heroicon-o-arrow-uturn-left')
+                ->color('danger')
+                ->visible(fn () => self::canApproveResolution($ticket))
+                ->modalHeading('Devolver la resolución al agente')
+                ->modalDescription('El ticket vuelve a En progreso y el agente recibe el motivo. El tiempo de espera de tu revisión no cuenta contra el SLA.')
+                ->modalSubmitActionLabel('Devolver')
+                ->schema([
+                    Textarea::make('reason')
+                        ->label('Motivo')
+                        ->rows(3)
+                        ->required()
+                        ->minLength(5)
+                        ->maxLength(1000)
+                        ->placeholder('Ej: "Falta confirmar con el usuario que ya puede ingresar a SAP."'),
+                ])
+                ->action(function (array $data) use ($ticket): void {
+                    abort_unless(self::canApproveResolution($ticket), 403);
+
+                    app(TicketService::class)->rejectResolution($ticket, auth()->user(), $data['reason']);
+
+                    Notification::make()->title('Resolución devuelta al agente')->warning()->send();
+                    $this->refreshFormData(['status', 'paused_minutes']);
                 }),
 
             Action::make('close')
@@ -373,7 +441,9 @@ trait HasTicketWorkflowActions
                 // Usamos el Policy directamente para tener una sola fuente
                 // de verdad. La comprobación hasAnyRole anterior podía
                 // desincronizarse si alguien cambiaba el policy.
-                ->visible(fn () => auth()->user()?->can('transfer', $ticket) && $ticket->status->isOpen())
+                ->visible(fn () => auth()->user()?->can('transfer', $ticket)
+                    && $ticket->status->isOpen()
+                    && $ticket->status !== TicketStatus::PorAprobar)
                 ->schema([
                     Select::make('department_id')
                         ->label('Nuevo departamento')
@@ -421,6 +491,16 @@ trait HasTicketWorkflowActions
                     $this->refreshFormData(['status', 'reopened_at', 'resolved_at', 'closed_at']);
                 }),
         ];
+    }
+
+    /**
+     * ¿El usuario autenticado puede aprobar o devolver la resolución?
+     */
+    protected static function canApproveResolution(Ticket $ticket): bool
+    {
+        $user = auth()->user();
+
+        return $user instanceof User && app(TicketService::class)->canApproveResolution($user, $ticket);
     }
 
     /**

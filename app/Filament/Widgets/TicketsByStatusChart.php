@@ -27,6 +27,7 @@ class TicketsByStatusChart extends ChartWidget
                 TicketStatus::Asignado => '#3b82f6',
                 TicketStatus::EnProgreso => '#f59e0b',
                 TicketStatus::PendienteCliente => '#a1a1aa',
+                TicketStatus::PorAprobar => '#eab308',
                 TicketStatus::Resuelto => '#22c55e',
                 TicketStatus::Cerrado => '#71717a',
                 TicketStatus::Reabierto => '#ef4444',

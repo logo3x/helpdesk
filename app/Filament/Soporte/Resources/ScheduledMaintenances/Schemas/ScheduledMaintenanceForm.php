@@ -288,23 +288,55 @@ class ScheduledMaintenanceForm
                     ->columnSpanFull()
                     ->visible(fn (string $operation) => $operation === 'edit')
                     ->schema([
+                        // Aviso visible al agente cuando el supervisor le
+                        // devolvió el mantenimiento: motivo + fecha.
+                        Placeholder::make('rejection_notice')
+                            ->hiddenLabel()
+                            ->columnSpanFull()
+                            ->visible(fn (?ScheduledMaintenance $record): bool => $record?->wasReturned() ?? false)
+                            ->content(fn (?ScheduledMaintenance $record): HtmlString => new HtmlString(sprintf(
+                                '<div class="rounded-lg border border-danger-300 bg-danger-50 p-3 text-sm text-danger-800 dark:border-danger-700 dark:bg-danger-950 dark:text-danger-200">'
+                                .'<div class="font-semibold">Tu supervisor devolvió este mantenimiento el %s</div>'
+                                .'<div class="mt-1"><b>Motivo:</b> %s</div>'
+                                .'<div class="mt-1 text-xs opacity-80">Corrige lo indicado y vuelve a marcarlo como cumplido.</div>'
+                                .'</div>',
+                                e($record?->rejected_at?->translatedFormat('d M Y H:i') ?? ''),
+                                nl2br(e((string) $record?->rejection_reason)),
+                            ))),
+
+                        // Aviso mientras espera aprobación.
+                        Placeholder::make('approval_notice')
+                            ->hiddenLabel()
+                            ->columnSpanFull()
+                            ->visible(fn (?ScheduledMaintenance $record): bool => $record?->status === MaintenanceStatus::PorAprobar)
+                            ->content(fn (?ScheduledMaintenance $record): HtmlString => new HtmlString(sprintf(
+                                '<div class="rounded-lg border border-warning-300 bg-warning-50 p-3 text-sm text-warning-800 dark:border-warning-700 dark:bg-warning-950 dark:text-warning-200">'
+                                .'<div class="font-semibold">Por aprobar</div>'
+                                .'<div class="mt-1">%s lo marcó como cumplido el %s. Un supervisor del departamento debe aprobarlo o devolverlo.</div>'
+                                .'</div>',
+                                e($record?->submittedBy?->name ?? $record?->agent?->name ?? 'El agente'),
+                                e($record?->submitted_at?->translatedFormat('d M Y H:i') ?? ''),
+                            ))),
+
                         ToggleButtons::make('status')
                             ->label('Estado')
-                            ->options([
-                                MaintenanceStatus::Pendiente->value => MaintenanceStatus::Pendiente->label(),
-                                MaintenanceStatus::Cumplido->value => MaintenanceStatus::Cumplido->label(),
-                                MaintenanceStatus::NoCumplido->value => MaintenanceStatus::NoCumplido->label(),
-                            ])
-                            ->colors([
-                                MaintenanceStatus::Pendiente->value => 'gray',
-                                MaintenanceStatus::Cumplido->value => 'success',
-                                MaintenanceStatus::NoCumplido->value => 'danger',
-                            ])
-                            ->icons([
-                                MaintenanceStatus::Pendiente->value => 'heroicon-o-clock',
-                                MaintenanceStatus::Cumplido->value => 'heroicon-o-check-badge',
-                                MaintenanceStatus::NoCumplido->value => 'heroicon-o-x-circle',
-                            ])
+                            ->options(fn (?ScheduledMaintenance $record): array => collect(MaintenanceStatus::cases())
+                                ->reject(fn (MaintenanceStatus $status) => $status === MaintenanceStatus::PorAprobar
+                                    && $record?->status !== MaintenanceStatus::PorAprobar)
+                                ->mapWithKeys(fn (MaintenanceStatus $status) => [$status->value => $status->label()])
+                                ->all())
+                            ->colors(collect(MaintenanceStatus::cases())
+                                ->mapWithKeys(fn (MaintenanceStatus $status) => [$status->value => $status->color()])
+                                ->all())
+                            ->icons(collect(MaintenanceStatus::cases())
+                                ->mapWithKeys(fn (MaintenanceStatus $status) => [$status->value => $status->icon()])
+                                ->all())
+                            // Mientras espera aprobación el estado solo cambia
+                            // con las acciones "Aprobar" / "Devolver".
+                            ->disabled(fn (?ScheduledMaintenance $record): bool => $record?->status === MaintenanceStatus::PorAprobar)
+                            ->helperText(fn (): ?string => auth()->user()?->requiresCompletionApproval()
+                                ? 'Al marcarlo como cumplido queda "por aprobar" hasta que tu supervisor lo revise.'
+                                : null)
                             ->inline()
                             ->required()
                             ->live()
@@ -356,8 +388,10 @@ class ScheduledMaintenanceForm
                             ->downloadable()
                             ->openable()
                             ->preserveFilenames()
-                            ->visible(fn (Get $get) => $get('status') === MaintenanceStatus::Cumplido->value)
-                            ->required(fn (Get $get) => $get('status') === MaintenanceStatus::Cumplido->value)
+                            ->visible(fn (Get $get) => in_array(self::statusValue($get('status')), [MaintenanceStatus::Cumplido->value, MaintenanceStatus::PorAprobar->value], true))
+                            ->required(fn (Get $get) => self::statusValue($get('status')) === MaintenanceStatus::Cumplido->value)
+                            ->disabled(fn (?ScheduledMaintenance $record): bool => $record?->status === MaintenanceStatus::PorAprobar
+                                && (auth()->user()?->requiresCompletionApproval() ?? false))
                             ->helperText('Fotos del equipo, acta firmada, PDF de pruebas. Obligatorio al marcar como cumplido. Hasta 5 archivos de 10 MB cada uno.')
                             ->columnSpanFull(),
                     ]),
@@ -376,6 +410,12 @@ class ScheduledMaintenanceForm
                     ]),
 
             ]);
+    }
+
+    /** Normaliza el estado del form (enum o string) a su valor string. */
+    protected static function statusValue(mixed $state): ?string
+    {
+        return $state instanceof MaintenanceStatus ? $state->value : $state;
     }
 
     /**

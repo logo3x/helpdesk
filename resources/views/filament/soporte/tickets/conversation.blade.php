@@ -11,6 +11,9 @@
         'customer_reminder' => '⏰ Recordatorio al cliente',
         'closed_no_response' => '🔒 Cerrado sin respuesta',
         'auto_closed' => '🔒 Cierre automático',
+        'resolution_submitted' => '📝 Resolución por aprobar',
+        'resolution_approved' => '✅ Resolución aprobada',
+        'resolution_rejected' => '↩ Resolución devuelta',
     ];
     // Colores con transparencia para que funcionen en modo claro y oscuro.
     $bubble = [

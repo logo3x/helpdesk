@@ -31,11 +31,12 @@
                     'asignado' => 'blue',
                     'en_progreso' => 'amber',
                     'pendiente_cliente' => 'zinc',
+                    'por_aprobar' => 'amber',
                     'resuelto' => 'green',
                     'cerrado' => 'zinc',
                     'reabierto' => 'red',
                     default => 'zinc',
-                }">{{ $ticket->status->getLabel() }}</flux:badge>
+                }">{{ $ticket->status->getRequesterLabel() }}</flux:badge>
                 <flux:badge size="sm" :color="match($ticket->priority->value) {
                     'planificada' => 'zinc',
                     'baja' => 'sky',
@@ -311,7 +312,7 @@
     @else
         <div class="mt-8 rounded-xl border border-dashed border-zinc-300 py-6 text-center dark:border-zinc-600">
             <flux:icon name="lock-closed" class="mx-auto mb-2 size-6 text-zinc-400" />
-            <flux:text size="sm">Este ticket está <strong>{{ $ticket->status->getLabel() }}</strong> — no se pueden agregar comentarios.</flux:text>
+            <flux:text size="sm">Este ticket está <strong>{{ $ticket->status->getRequesterLabel() }}</strong> — no se pueden agregar comentarios.</flux:text>
             @if ($ticket->status === \App\Enums\TicketStatus::Resuelto)
                 @php($autoCloseDays = (int) config('tickets.auto_close_days'))
                 <flux:text size="sm" class="mt-1">

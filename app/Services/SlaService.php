@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\TicketStatus;
 use App\Models\EscalationLog;
 use App\Models\SlaConfig;
 use App\Models\Ticket;
@@ -178,9 +179,17 @@ class SlaService
      * descuenta las pausas ya cerradas (paused_minutes) y también la pausa
      * en curso (paused_at → $now), para que un ticket en «Pendiente de
      * cliente» no siga consumiendo plazo ni dispare avisos mientras espera.
+     *
+     * Un ticket «Por aprobar» se mide solo hasta que el agente entregó la
+     * resolución (resolution_submitted_at): la espera del coordinador no
+     * consume plazo.
      */
     protected function elapsedBusinessMinutes(Ticket $ticket, CarbonInterface $now): int
     {
+        if ($ticket->status === TicketStatus::PorAprobar && $ticket->resolution_submitted_at !== null) {
+            $now = $ticket->resolution_submitted_at->min($now);
+        }
+
         $elapsed = $this->businessMinutesBetween($ticket->created_at, $now)
             - (int) $ticket->paused_minutes;
 

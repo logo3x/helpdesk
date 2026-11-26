@@ -144,6 +144,7 @@ class MaintenancesReport extends Page
         $cumplidos = $items->where('status', MaintenanceStatus::Cumplido)->count();
         $noCumplidos = $items->where('status', MaintenanceStatus::NoCumplido)->count();
         $pendientes = $items->where('status', MaintenanceStatus::Pendiente)->count();
+        $porAprobar = $items->where('status', MaintenanceStatus::PorAprobar)->count();
         $vencidos = $items->filter(fn (ScheduledMaintenance $m) => $m->isOverdue())->count();
 
         $compliancePct = $total > 0
@@ -158,6 +159,7 @@ class MaintenancesReport extends Page
                 'cumplidos' => $group->where('status', MaintenanceStatus::Cumplido)->count(),
                 'no_cumplidos' => $group->where('status', MaintenanceStatus::NoCumplido)->count(),
                 'pendientes' => $group->where('status', MaintenanceStatus::Pendiente)->count(),
+                'por_aprobar' => $group->where('status', MaintenanceStatus::PorAprobar)->count(),
             ])
             ->sortKeys()
             ->all();
@@ -193,6 +195,7 @@ class MaintenancesReport extends Page
                     'cumplidos' => $cumplidos,
                     'no_cumplidos' => $group->where('status', MaintenanceStatus::NoCumplido)->count(),
                     'pendientes' => $group->where('status', MaintenanceStatus::Pendiente)->count(),
+                    'por_aprobar' => $group->where('status', MaintenanceStatus::PorAprobar)->count(),
                     'compliance_pct' => $total > 0 ? (int) round(($cumplidos / $total) * 100) : 0,
                 ];
             })
@@ -241,6 +244,7 @@ class MaintenancesReport extends Page
                 'cumplidos' => $cumplidos,
                 'no_cumplidos' => $noCumplidos,
                 'pendientes' => $pendientes,
+                'por_aprobar' => $porAprobar,
                 'vencidos' => $vencidos,
                 'compliance_pct' => $compliancePct,
             ],

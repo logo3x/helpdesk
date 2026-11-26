@@ -170,13 +170,7 @@ class AgentRankingWidget extends BaseWidget
                 Ticket::query()
                     ->selectRaw('COUNT(*)')
                     ->whereColumn('assigned_to_id', 'users.id')
-                    ->whereIn('status', [
-                        TicketStatus::Nuevo,
-                        TicketStatus::Asignado,
-                        TicketStatus::EnProgreso,
-                        TicketStatus::PendienteCliente,
-                        TicketStatus::Reabierto,
-                    ])
+                    ->whereIn('status', TicketStatus::openCases())
                     ->toBase(),
                 'open_count'
             )

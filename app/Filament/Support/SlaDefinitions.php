@@ -31,6 +31,7 @@ final class SlaDefinitions
     {
         $pending = TicketStatus::PendienteCliente->getLabel();
         $resolved = TicketStatus::Resuelto->getLabel();
+        $awaitingApproval = TicketStatus::PorAprobar->getLabel();
         $closed = TicketStatus::Cerrado->getLabel();
         $autoCloseDays = (int) config('tickets.auto_close_days', 2);
         $daysLabel = $autoCloseDays === 1 ? '1 día' : "{$autoCloseDays} días";
@@ -82,7 +83,7 @@ final class SlaDefinitions
 
             'urgency' => 'Qué tan rápido debe resolverse desde la perspectiva del solicitante.',
 
-            'status' => "Etapa actual del ticket. En {$pending} el reloj del SLA queda pausado.",
+            'status' => "Etapa actual del ticket. En {$pending} el reloj del SLA queda pausado. En {$awaitingApproval} la resolución del agente espera el visto bueno del coordinador y el SLA se mide hasta que el agente la entregó.",
         ];
     }
 

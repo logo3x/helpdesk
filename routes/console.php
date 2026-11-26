@@ -8,6 +8,7 @@ use App\Jobs\CheckSlaBreachesJob;
 use App\Jobs\GenerateKbSuggestionsJob;
 use App\Jobs\MaintenanceAlertJob;
 use App\Jobs\NotifyDueMaintenancesJob;
+use App\Jobs\NotifyDueTasksJob;
 use App\Services\KbSuggestionService;
 use App\Services\LlmService;
 use Illuminate\Support\Facades\Artisan;
@@ -47,6 +48,13 @@ Schedule::job(new MaintenanceAlertJob)
 // re-notificar la misma ocurrencia.
 Schedule::job(new NotifyDueMaintenancesJob)
     ->dailyAt('07:15')
+    ->withoutOverlapping();
+
+// Tareas libres — avisa al asignado una sola vez cuando la tarea vence
+// en las próximas 24 h y otra vez cuando ya venció (notified_due_at /
+// notified_overdue_at). Diario a las 7:20am.
+Schedule::job(new NotifyDueTasksJob)
+    ->dailyAt('07:20')
     ->withoutOverlapping();
 
 // Sync Kactus → users — cada hora durante horario laboral, solo si está habilitado.

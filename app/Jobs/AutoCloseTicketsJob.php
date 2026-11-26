@@ -17,6 +17,10 @@ use Illuminate\Support\Facades\Log;
  * viene de config/tickets.php (`auto_close_days`, default 7). Si el
  * solicitante reabre/comenta antes, el estado cambia y el ticket sale
  * del filtro.
+ *
+ * Si la resolución pasó por aprobación del coordinador, el plazo cuenta
+ * desde la aprobación (resolution_approved_at) y no desde resolved_at,
+ * que guarda el momento en que el agente entregó.
  */
 class AutoCloseTicketsJob implements ShouldBeUnique, ShouldQueue
 {
@@ -33,7 +37,7 @@ class AutoCloseTicketsJob implements ShouldBeUnique, ShouldQueue
 
         $tickets = Ticket::query()
             ->where('status', TicketStatus::Resuelto)
-            ->where('resolved_at', '<=', now()->subDays($days))
+            ->whereRaw('COALESCE(resolution_approved_at, resolved_at) <= ?', [now()->subDays($days)])
             ->get();
 
         $count = 0;

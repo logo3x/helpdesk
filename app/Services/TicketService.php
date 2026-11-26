@@ -17,10 +17,16 @@ use App\Notifications\TicketAssignedNotification;
 use App\Notifications\TicketCreatedNotification;
 use App\Notifications\TicketReceivedFromTransferNotification;
 use App\Notifications\TicketReopenedNotification;
+use App\Notifications\TicketResolutionReviewedNotification;
+use App\Notifications\TicketResolutionSubmittedNotification;
 use App\Notifications\TicketResolvedNotification;
 use App\Notifications\TicketTransferredNotification;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Orchestrates ticket lifecycle operations: numbering, priority derivation,
@@ -354,19 +360,262 @@ class TicketService
         return $body;
     }
 
-    public function resolve(Ticket $ticket): Ticket
+    /**
+     * Resuelve el ticket. Si quien resuelve es un agente o técnico que
+     * requiere aprobación (config tickets.resolution_approval), el ticket
+     * queda "Por aprobar" y se avisa al coordinador; si no, pasa directo
+     * a Resuelto y se avisa al solicitante.
+     *
+     * $actor por defecto es el usuario autenticado; sin actor (jobs,
+     * consola) se resuelve directo.
+     */
+    public function resolve(Ticket $ticket, ?User $actor = null): Ticket
     {
-        $ticket->status = TicketStatus::Resuelto;
-        $ticket->resolved_at = now();
-        $ticket->save();
+        $actor ??= auth()->user() instanceof User ? auth()->user() : null;
 
-        // Avisar al solicitante para que pueda confirmar o reabrir.
-        $ticket->loadMissing('requester');
-        if ($ticket->requester) {
-            $ticket->requester->notify(new TicketResolvedNotification($ticket));
+        if ($actor !== null && $this->requiresResolutionApproval($actor)) {
+            return $this->submitResolution($ticket, $actor);
+        }
+
+        $ticket->forceFill([
+            'status' => TicketStatus::Resuelto,
+            'resolved_at' => now(),
+            'resolution_submitted_at' => null,
+            'resolution_submitted_by_id' => null,
+            'resolution_approved_at' => null,
+            'resolution_approved_by_id' => null,
+        ])->save();
+
+        $this->notifyRequesterResolved($ticket);
+
+        return $ticket;
+    }
+
+    /**
+     * ¿La resolución de este usuario necesita el visto bueno del
+     * coordinador? Sí cuando la aprobación está activa y el usuario tiene
+     * alguno de los roles configurados sin ser coordinador ni administrador.
+     */
+    public function requiresResolutionApproval(User $user): bool
+    {
+        if (! config('tickets.resolution_approval.enabled', true)) {
+            return false;
+        }
+
+        if ($user->hasAnyRole(['super_admin', 'admin', 'supervisor_soporte'])) {
+            return false;
+        }
+
+        return $user->hasAnyRole((array) config('tickets.resolution_approval.roles', []));
+    }
+
+    /**
+     * ¿Puede $user aprobar o devolver la resolución de $ticket?
+     * Administradores siempre; el supervisor solo en su departamento.
+     * Mismo criterio que el scope Ticket::awaitingApprovalFor().
+     */
+    public function canApproveResolution(User $user, Ticket $ticket): bool
+    {
+        if ($ticket->status !== TicketStatus::PorAprobar) {
+            return false;
+        }
+
+        if ($user->hasAnyRole(['super_admin', 'admin'])) {
+            return true;
+        }
+
+        return $user->hasRole('supervisor_soporte')
+            && $user->department_id !== null
+            && $user->department_id === $ticket->department_id;
+    }
+
+    /**
+     * El agente entrega la resolución: el ticket queda "Por aprobar", el
+     * SLA se congela en este momento y se avisa a los aprobadores. El
+     * solicitante no se entera hasta que se apruebe.
+     */
+    public function submitResolution(Ticket $ticket, User $agent): Ticket
+    {
+        $ticket->forceFill([
+            'status' => TicketStatus::PorAprobar,
+            'resolution_submitted_at' => now(),
+            'resolution_submitted_by_id' => $agent->id,
+            'resolution_approved_at' => null,
+            'resolution_approved_by_id' => null,
+        ])->save();
+
+        $this->createSystemEvent(
+            $ticket,
+            $agent,
+            'resolution_submitted',
+            "📝 **Resolución enviada a aprobación** por {$agent->name}. El solicitante será avisado cuando el coordinador la apruebe.",
+        );
+
+        $notification = new TicketResolutionSubmittedNotification($ticket, $agent);
+
+        foreach ($this->resolutionApprovers($ticket) as $approver) {
+            if ($approver->id === $agent->id) {
+                continue;
+            }
+
+            $approver->notify($notification);
         }
 
         return $ticket;
+    }
+
+    /**
+     * El coordinador aprueba: el ticket pasa a Resuelto con resolved_at =
+     * momento en que el agente entregó (el SLA se mide hasta ahí) y se
+     * avisa al solicitante y al agente.
+     *
+     * @throws AuthorizationException
+     */
+    public function approveResolution(Ticket $ticket, User $approver): Ticket
+    {
+        if (! $this->canApproveResolution($approver, $ticket)) {
+            throw new AuthorizationException('No puedes aprobar la resolución de este ticket.');
+        }
+
+        $ticket->forceFill([
+            'status' => TicketStatus::Resuelto,
+            'resolved_at' => $ticket->resolution_submitted_at ?? now(),
+            'resolution_approved_at' => now(),
+            'resolution_approved_by_id' => $approver->id,
+        ])->save();
+
+        $this->createSystemEvent(
+            $ticket,
+            $approver,
+            'resolution_approved',
+            "✅ **Resolución aprobada** por {$approver->name}. Se avisó al solicitante.",
+        );
+
+        $this->notifyRequesterResolved($ticket);
+
+        $ticket->loadMissing('resolutionSubmittedBy');
+        $agent = $ticket->resolutionSubmittedBy;
+
+        if ($agent !== null && $agent->id !== $approver->id) {
+            $agent->notify(new TicketResolutionReviewedNotification($ticket, approved: true, reviewer: $approver));
+        }
+
+        return $ticket;
+    }
+
+    /**
+     * El coordinador devuelve la resolución al agente: el ticket vuelve a
+     * En progreso y el tiempo hábil que estuvo "Por aprobar" se suma a
+     * paused_minutes para que la espera del coordinador no cuente contra
+     * el SLA.
+     *
+     * @throws AuthorizationException
+     * @throws ValidationException
+     */
+    public function rejectResolution(Ticket $ticket, User $approver, string $reason): Ticket
+    {
+        if (! $this->canApproveResolution($approver, $ticket)) {
+            throw new AuthorizationException('No puedes devolver la resolución de este ticket.');
+        }
+
+        $reason = trim(strip_tags($reason));
+
+        if (mb_strlen($reason) < 5) {
+            throw ValidationException::withMessages([
+                'reason' => 'Indica el motivo de la devolución (mínimo 5 caracteres).',
+            ]);
+        }
+
+        $ticket->loadMissing('resolutionSubmittedBy', 'assignee');
+        $recipient = $ticket->resolutionSubmittedBy ?? $ticket->assignee;
+
+        $waitingMinutes = $ticket->resolution_submitted_at !== null
+            ? app(SlaService::class)->businessMinutesBetween($ticket->resolution_submitted_at, now())
+            : 0;
+
+        $ticket->forceFill([
+            'status' => TicketStatus::EnProgreso,
+            'paused_minutes' => (int) $ticket->paused_minutes + $waitingMinutes,
+            'resolution_submitted_at' => null,
+            'resolution_submitted_by_id' => null,
+            'resolution_rejected_count' => (int) $ticket->resolution_rejected_count + 1,
+        ])->save();
+
+        $this->createSystemEvent(
+            $ticket,
+            $approver,
+            'resolution_rejected',
+            "↩ **Resolución devuelta** por {$approver->name}.\n\nMotivo: {$reason}",
+        );
+
+        if ($recipient !== null && $recipient->id !== $approver->id) {
+            $recipient->notify(new TicketResolutionReviewedNotification(
+                $ticket,
+                approved: false,
+                reviewer: $approver,
+                reason: $reason,
+            ));
+        }
+
+        return $ticket;
+    }
+
+    /**
+     * Quién aprueba la resolución de un ticket: los supervisores activos
+     * de su departamento; si no hay ninguno, los administradores activos.
+     *
+     * @return Collection<int, User>
+     */
+    public function resolutionApprovers(Ticket $ticket): Collection
+    {
+        $activeUsers = fn (): Builder => User::query()
+            ->where(fn (Builder $status) => $status
+                ->whereNull('employment_status')
+                ->orWhere('employment_status', '!=', 'terminated'))
+            ->where(fn (Builder $email) => $email
+                ->whereNull('email')
+                ->orWhere('email', '!=', KbSuggestionService::SYSTEM_USER_EMAIL));
+
+        if ($ticket->department_id !== null) {
+            $supervisors = $activeUsers()
+                ->where('department_id', $ticket->department_id)
+                ->whereHas('roles', fn (Builder $roles) => $roles->where('name', 'supervisor_soporte'))
+                ->get();
+
+            if ($supervisors->isNotEmpty()) {
+                return $supervisors;
+            }
+        }
+
+        return $activeUsers()
+            ->whereHas('roles', fn (Builder $roles) => $roles->whereIn('name', ['admin', 'super_admin']))
+            ->get();
+    }
+
+    /**
+     * Comentario interno "de sistema" en la conversación del ticket.
+     */
+    protected function createSystemEvent(Ticket $ticket, ?User $author, string $eventType, string $body): TicketComment
+    {
+        return TicketComment::create([
+            'ticket_id' => $ticket->id,
+            'user_id' => $author?->id,
+            'body' => $body,
+            'is_private' => true,
+            'is_system_event' => true,
+            'event_type' => $eventType,
+        ]);
+    }
+
+    /**
+     * Avisa al solicitante que su ticket quedó resuelto para que pueda
+     * confirmar o crear uno nuevo si el problema sigue.
+     */
+    protected function notifyRequesterResolved(Ticket $ticket): void
+    {
+        $ticket->loadMissing('requester');
+
+        $ticket->requester?->notify(new TicketResolvedNotification($ticket));
     }
 
     public function close(Ticket $ticket): Ticket
@@ -386,6 +635,10 @@ class TicketService
         $ticket->reopened_at = now();
         $ticket->resolved_at = null;
         $ticket->closed_at = null;
+        $ticket->resolution_submitted_at = null;
+        $ticket->resolution_submitted_by_id = null;
+        $ticket->resolution_approved_at = null;
+        $ticket->resolution_approved_by_id = null;
         $ticket->save();
 
         // Avisar al agente asignado (si hay) y supervisores del depto

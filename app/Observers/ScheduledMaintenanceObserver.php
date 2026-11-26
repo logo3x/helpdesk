@@ -13,7 +13,9 @@ use Illuminate\Support\Facades\Log;
 /**
  * Reacciona al ciclo de vida de un ScheduledMaintenance.
  *
- * Al cerrar un mantenimiento (transición pendiente → cumplido | no_cumplido):
+ * Al cerrar un mantenimiento (transición pendiente | por_aprobar →
+ * cumplido | no_cumplido). Pasar a por_aprobar NO cierra el ciclo: los
+ * efectos se disparan cuando el aprobador lo aprueba:
  *   1. Registra el evento en assets.histories (columna asset_history)
  *      con las observaciones del mantenimiento.
  *   2. Si es cumplido, actualiza el propio Asset (last_maintenance_at,
@@ -38,7 +40,7 @@ class ScheduledMaintenanceObserver
             ? $previousStatus
             : ($previousStatus !== null ? MaintenanceStatus::tryFrom((string) $previousStatus) : null);
 
-        $isClosingNow = $previousEnum === MaintenanceStatus::Pendiente
+        $isClosingNow = $previousEnum?->isOpen() === true
             && $newStatus instanceof MaintenanceStatus
             && $newStatus->isClosed();
 
@@ -81,7 +83,9 @@ class ScheduledMaintenanceObserver
             ? $previousStatus
             : ($previousStatus !== null ? MaintenanceStatus::tryFrom((string) $previousStatus) : null);
 
-        if ($previousEnum !== MaintenanceStatus::Pendiente) {
+        // "Abierto" = pendiente o por_aprobar: aprobar un mantenimiento
+        // por_aprobar es el cierre real del ciclo de trabajo.
+        if ($previousEnum?->isOpen() !== true) {
             // Sí registramos que se editó el estado (para trazabilidad),
             // pero sin generar hijo ni actualizar asset. Es una corrección
             // manual, no un nuevo ciclo de trabajo.

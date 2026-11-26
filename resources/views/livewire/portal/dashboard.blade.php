@@ -188,11 +188,12 @@
                                 'asignado' => 'blue',
                                 'en_progreso' => 'amber',
                                 'pendiente_cliente' => 'red',
+                                'por_aprobar' => 'amber',
                                 'resuelto' => 'green',
                                 'cerrado' => 'zinc',
                                 'reabierto' => 'red',
                                 default => 'zinc',
-                            }">{{ $ticket->status->getLabel() }}</flux:badge>
+                            }">{{ $ticket->status->getRequesterLabel() }}</flux:badge>
                         </div>
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-1.5 text-xs text-zinc-400">

@@ -8,7 +8,7 @@
     <style>
         .mk-grid { display:grid; gap:0.5rem; grid-template-columns:repeat(2, minmax(0,1fr)); }
         @media (min-width:768px) { .mk-grid { grid-template-columns:repeat(3, minmax(0,1fr)); } }
-        @media (min-width:1200px) { .mk-grid { grid-template-columns:repeat(6, minmax(0,1fr)); } }
+        @media (min-width:1200px) { .mk-grid { grid-template-columns:repeat(7, minmax(0,1fr)); } }
 
         .mk-card {
             display:flex; align-items:center; gap:0.5rem;

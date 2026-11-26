@@ -127,6 +127,9 @@ class CommentsRelationManager extends RelationManager
                         'resolved' => '✓ Resuelto',
                         'reopened' => '↩ Reabierto',
                         'recalibrated' => '⚖ Recalibrado',
+                        'resolution_submitted' => '📝 Por aprobar',
+                        'resolution_approved' => '✅ Aprobada',
+                        'resolution_rejected' => '↩ Devuelta',
                         default => $state,
                     })
                     ->placeholder('—')

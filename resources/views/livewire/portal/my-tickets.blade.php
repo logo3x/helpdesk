@@ -40,7 +40,7 @@
         <flux:select wire:model.live="status" placeholder="Todos los estados">
             <flux:select.option value="">Todos los estados</flux:select.option>
             @foreach ($statusOptions as $opt)
-                <flux:select.option :value="$opt->value">{{ $opt->getLabel() }}</flux:select.option>
+                <flux:select.option :value="$opt->value">{{ $opt->getRequesterLabel() }}</flux:select.option>
             @endforeach
         </flux:select>
     </div>
@@ -69,11 +69,12 @@
                                     'asignado' => 'blue',
                                     'en_progreso' => 'amber',
                                     'pendiente_cliente' => 'zinc',
+                                    'por_aprobar' => 'amber',
                                     'resuelto' => 'green',
                                     'cerrado' => 'zinc',
                                     'reabierto' => 'red',
                                     default => 'zinc',
-                                }">{{ $ticket->status->getLabel() }}</flux:badge>
+                                }">{{ $ticket->status->getRequesterLabel() }}</flux:badge>
                                 <flux:badge size="sm" :color="match($ticket->priority->value) {
                                     'planificada' => 'zinc',
                                     'baja' => 'sky',

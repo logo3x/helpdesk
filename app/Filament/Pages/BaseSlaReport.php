@@ -336,6 +336,8 @@ abstract class BaseSlaReport extends Page
      */
     protected function atRiskTickets(): \Illuminate\Support\Collection
     {
+        // "Por aprobar" queda fuera: el SLA se congeló cuando el agente
+        // entregó la resolución, así que ya no está en riesgo.
         $openStatuses = [
             TicketStatus::Nuevo,
             TicketStatus::Asignado,

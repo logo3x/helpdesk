@@ -54,7 +54,7 @@ class TicketStatsWidget extends StatsOverviewWidget
         // URLs base para los stats clickeables. tableFilters[name][...]
         // sigue el formato que Filament v5 espera para deep-linking.
         $ticketsBase = TicketResource::getUrl('index');
-        $openStatuses = ['nuevo', 'asignado', 'en_progreso', 'pendiente_cliente', 'reabierto'];
+        $openStatuses = array_map(fn (TicketStatus $status): string => $status->value, TicketStatus::openCases());
 
         $stats = [
             Stat::make('Tickets abiertos', $open)

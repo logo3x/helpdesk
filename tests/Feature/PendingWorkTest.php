@@ -423,3 +423,34 @@ describe('Pendientes del equipo', function () {
             ->assertDontSee('Pendiente secreto de Fernando');
     });
 });
+
+it('el enlace "Abrir" del detalle del agente funciona aunque el activo, ticket o tarea sean de otro departamento', function () {
+    $foreignAsset = Asset::factory()->create(['type' => 'laptop', 'department_id' => $this->otherDepartment->id]);
+    $orphanAsset = Asset::factory()->create(['type' => 'laptop', 'department_id' => null]);
+
+    foreach ([$foreignAsset, $orphanAsset] as $asset) {
+        ScheduledMaintenance::factory()->create([
+            'asset_id' => $asset->id,
+            'agent_id' => $this->agent->id,
+            'status' => MaintenanceStatus::Pendiente,
+            'scheduled_at' => now()->addWeek()->toDateString(),
+        ]);
+    }
+
+    pendingTicket($this->agent, ['department_id' => $this->otherDepartment->id]);
+    Task::factory()->create([
+        'assigned_to_id' => $this->agent->id,
+        'department_id' => $this->otherDepartment->id,
+        'status' => TaskStatus::Pendiente,
+    ]);
+
+    $this->actingAs($this->supervisor);
+
+    $items = $this->service->itemsFor($this->agent);
+
+    expect($items)->not->toBeEmpty();
+
+    foreach ($items as $item) {
+        $this->get($item->url)->assertOk();
+    }
+});

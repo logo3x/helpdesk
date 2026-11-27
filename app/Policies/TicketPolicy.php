@@ -136,6 +136,15 @@ class TicketPolicy
             return $ticket->requester_id === $authUser->id;
         }
 
+        // Supervisor: también los asignados a agentes de su depto, aunque el
+        // ticket sea de otro (los ve en "Pendientes del equipo").
+        if ($authUser->hasRole('supervisor_soporte')
+            && $authUser->department_id
+            && $ticket->assignee !== null
+            && (int) $ticket->assignee->department_id === (int) $authUser->department_id) {
+            return true;
+        }
+
         // Roles de soporte: requieren depto coincidente.
         if (! $authUser->department_id || $ticket->department_id !== $authUser->department_id) {
             return false;

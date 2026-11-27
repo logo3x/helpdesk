@@ -166,7 +166,10 @@ class ScheduledMaintenanceResource extends Resource
                 $q->where('agent_id', $user->id)
                     ->orWhere('created_by_id', $user->id);
                 if ($user->department_id) {
-                    $q->orWhereHas('asset', fn ($aq) => $aq->where('department_id', $user->department_id));
+                    $q->orWhereHas('asset', fn ($aq) => $aq->where('department_id', $user->department_id))
+                        // Lo asignado a agentes de su depto (aunque el activo sea de
+                        // otro o no tenga depto): así "Pendientes del equipo" no da 404.
+                        ->orWhereHas('agent', fn ($uq) => $uq->where('department_id', $user->department_id));
                 }
             });
         }

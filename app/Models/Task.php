@@ -258,7 +258,8 @@ class Task extends Model implements HasMedia
                     ->orWhere('created_by_id', $user->id);
 
                 if ($user->department_id) {
-                    $q->orWhere('department_id', $user->department_id);
+                    $q->orWhere('department_id', $user->department_id)
+                        ->orWhereHas('assignedTo', fn (Builder $users) => $users->where('department_id', $user->department_id));
                 }
             });
 

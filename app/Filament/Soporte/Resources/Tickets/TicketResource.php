@@ -129,7 +129,10 @@ class TicketResource extends Resource
             }
 
             if ($user->hasRole('supervisor_soporte')) {
-                $q->orWhere('department_id', $user->department_id);
+                $q->orWhere('department_id', $user->department_id)
+                    // Tickets asignados a agentes de su depto, aunque el ticket
+                    // sea de otro (los ve en "Pendientes del equipo").
+                    ->orWhereHas('assignee', fn (Builder $users) => $users->where('department_id', $user->department_id));
             } else {
                 // Agente/técnico: tickets de su depto SIN asignar (para
                 // poder tomarlos).

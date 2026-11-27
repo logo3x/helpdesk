@@ -41,7 +41,10 @@ class TaskPolicy
 
         return $user->hasRole('supervisor_soporte')
             && $user->department_id !== null
-            && (int) $task->department_id === (int) $user->department_id;
+            && (
+                (int) $task->department_id === (int) $user->department_id
+                || (int) $task->assignedTo?->department_id === (int) $user->department_id
+            );
     }
 
     public function create(User $user): bool

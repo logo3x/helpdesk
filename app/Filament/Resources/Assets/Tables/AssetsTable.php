@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Assets\Tables;
 
 use App\Models\Asset;
+use App\Models\ScheduledMaintenance;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -28,6 +29,31 @@ use pxlrbt\FilamentExcel\Exports\ExcelExport;
 
 class AssetsTable
 {
+    /** Tipos de activo que admiten mantenimiento programado. */
+    public const MAINTAINABLE_TYPES = ['desktop', 'laptop', 'all_in_one', 'server'];
+
+    /**
+     * El botón "Programar mantenimiento" solo se muestra si el activo lo
+     * admite y el usuario puede crear mantenimientos en el panel actual
+     * (agentes y técnicos no pueden: antes veían el botón y recibían error).
+     */
+    public static function canScheduleMaintenance(Asset $asset): bool
+    {
+        $resource = filament()->getModelResource(ScheduledMaintenance::class);
+
+        return in_array($asset->type, self::MAINTAINABLE_TYPES, true)
+            && $resource !== null
+            && $resource::canCreate();
+    }
+
+    /**
+     * Formulario de creación del panel actual con el activo preseleccionado.
+     */
+    public static function scheduleMaintenanceUrl(Asset $asset): string
+    {
+        return filament()->getModelResource(ScheduledMaintenance::class)::getUrl('create', ['asset_id' => $asset->id]);
+    }
+
     public static function configure(Table $table): Table
     {
         return $table
@@ -338,13 +364,8 @@ class AssetsTable
                         ->label('Programar mantenimiento')
                         ->icon('heroicon-o-wrench-screwdriver')
                         ->color('warning')
-                        ->visible(fn (Asset $record) => in_array($record->type, [
-                            'desktop', 'laptop', 'all_in_one', 'server',
-                        ], true))
-                        ->url(fn (Asset $record) => route(
-                            'filament.'.(filament()->getCurrentPanel()?->getId() ?? 'admin').'.resources.scheduled-maintenances.create',
-                            ['asset_id' => $record->id],
-                        )),
+                        ->visible(fn (Asset $record): bool => self::canScheduleMaintenance($record))
+                        ->url(fn (Asset $record): string => self::scheduleMaintenanceUrl($record)),
 
                     // Cambiar custodio sin abrir el form de edit completo.
                     Action::make('transferCustodian')

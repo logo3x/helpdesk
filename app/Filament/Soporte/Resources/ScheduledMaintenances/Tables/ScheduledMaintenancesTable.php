@@ -10,12 +10,14 @@ use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 class ScheduledMaintenancesTable
@@ -95,6 +97,7 @@ class ScheduledMaintenancesTable
                 TextColumn::make('created_at')
                     ->label('Programado el')
                     ->dateTime('d M Y')
+                    ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
@@ -122,6 +125,35 @@ class ScheduledMaintenancesTable
                         ->where('scheduled_at', '<', now()->startOfDay()))
                     ->toggle(),
 
+                Filter::make('scheduled_between')
+                    ->label('Fecha programada')
+                    ->schema([
+                        DatePicker::make('from')
+                            ->label('Programado desde')
+                            ->native(false)
+                            ->displayFormat('d/m/Y'),
+                        DatePicker::make('until')
+                            ->label('Programado hasta')
+                            ->native(false)
+                            ->displayFormat('d/m/Y')
+                            ->helperText('Para un día específico, elige la misma fecha en ambos campos.'),
+                    ])
+                    ->query(fn (Builder $query, array $data): Builder => $query
+                        ->when($data['from'] ?? null, fn (Builder $q, string $date) => $q->whereDate('scheduled_at', '>=', $date))
+                        ->when($data['until'] ?? null, fn (Builder $q, string $date) => $q->whereDate('scheduled_at', '<=', $date)))
+                    ->indicateUsing(function (array $data): array {
+                        $from = filled($data['from'] ?? null) ? Carbon::parse($data['from'])->format('d/m/Y') : null;
+                        $until = filled($data['until'] ?? null) ? Carbon::parse($data['until'])->format('d/m/Y') : null;
+
+                        return match (true) {
+                            $from !== null && $from === $until => ["Programado el {$from}"],
+                            $from !== null && $until !== null => ["Programado entre {$from} y {$until}"],
+                            $from !== null => ["Programado desde {$from}"],
+                            $until !== null => ["Programado hasta {$until}"],
+                            default => [],
+                        };
+                    }),
+
                 Filter::make('due_soon')
                     ->label('Próximos 30 días')
                     ->query(fn (Builder $q) => $q
@@ -129,7 +161,15 @@ class ScheduledMaintenancesTable
                         ->whereBetween('scheduled_at', [now()->startOfDay(), now()->addDays(30)]))
                     ->toggle(),
             ])
-            ->defaultSort('scheduled_at', 'asc')
+            // Por defecto: primero lo abierto (pendiente y por aprobar) por la
+            // fecha más cercana, con lo vencido arriba; después lo cerrado,
+            // del más reciente al más antiguo. Al ordenar por una columna
+            // se usa ese orden en su lugar.
+            ->defaultSort(fn (Builder $query): Builder => $query
+                ->orderByRaw('CASE WHEN status IN (?, ?) THEN 0 ELSE 1 END', [MaintenanceStatus::Pendiente->value, MaintenanceStatus::PorAprobar->value])
+                ->orderByRaw('CASE WHEN status IN (?, ?) THEN scheduled_at END ASC', [MaintenanceStatus::Pendiente->value, MaintenanceStatus::PorAprobar->value])
+                ->orderBy('scheduled_at', 'desc')
+                ->orderBy('id', 'desc'))
             ->recordActions([
                 MaintenanceApprovalActions::approve()->button(),
                 MaintenanceApprovalActions::reject()->button(),

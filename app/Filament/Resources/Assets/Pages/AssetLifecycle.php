@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Assets\Pages;
 
 use App\Filament\Resources\Assets\AssetResource;
+use App\Filament\Resources\Assets\Tables\AssetsTable;
 use App\Models\Asset;
 use App\Models\Department;
 use App\Models\Project;
@@ -78,13 +79,8 @@ class AssetLifecycle extends Page
                 ->label('Programar mantenimiento')
                 ->icon('heroicon-o-wrench-screwdriver')
                 ->color('warning')
-                ->visible(fn () => in_array($this->record->type, [
-                    'desktop', 'laptop', 'all_in_one', 'server',
-                ], true))
-                ->url(fn () => route(
-                    'filament.'.(filament()->getCurrentPanel()?->getId() ?? 'admin').'.resources.scheduled-maintenances.create',
-                    ['asset_id' => $this->record->id],
-                )),
+                ->visible(fn (): bool => AssetsTable::canScheduleMaintenance($this->record))
+                ->url(fn (): string => AssetsTable::scheduleMaintenanceUrl($this->record)),
 
             Action::make('backToEdit')
                 ->label('Volver al activo')

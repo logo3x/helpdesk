@@ -5,6 +5,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 /**
  * Catálogo de campos de operación (ej.: PORE, SAN MARTIN) que administra
@@ -18,6 +19,10 @@ return new class extends Migration
 {
     public function up(): void
     {
+        // Un primer intento en producción falló a mitad del llenado y dejó la
+        // tabla creada (MySQL no revierte DDL): se recrea para poder reintentar.
+        Schema::dropIfExists('work_fields');
+
         Schema::create('work_fields', function (Blueprint $table) {
             $table->id();
             $table->string('name', 100)->unique();
@@ -60,7 +65,9 @@ return new class extends Migration
                         return;
                     }
 
-                    $key = mb_strtolower($name);
+                    // Sin tildes ni mayúsculas, igual que compara la columna única en MySQL
+                    // ("Bogotá" y "bogota" son el mismo campo).
+                    $key = Str::lower(Str::ascii($name));
                     $fields[$key] ??= ['name' => $name, 'zones' => []];
 
                     if (in_array($row->management_area, $validZones, true)) {
@@ -72,7 +79,7 @@ return new class extends Migration
         $now = now();
 
         foreach ($fields as $field) {
-            DB::table('work_fields')->insert([
+            DB::table('work_fields')->insertOrIgnore([
                 'name' => mb_substr($field['name'], 0, 100),
                 'management_area' => count($field['zones']) === 1 ? array_key_first($field['zones']) : null,
                 'is_active' => true,

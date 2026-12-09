@@ -54,13 +54,20 @@ class TicketViewInfolist
                 ->collapsible()
                 ->columnSpanFull()
                 ->schema([
-                    Grid::make(['default' => 1, 'sm' => 2, 'lg' => 4])
+                    Grid::make(['default' => 1, 'sm' => 2, 'lg' => 5])
                         ->schema([
                             TextEntry::make('requester.name')
                                 ->label('Solicitante')
                                 ->icon('heroicon-o-user')
                                 ->placeholder('—')
                                 ->helperText(fn (Ticket $record) => $record->requester?->department?->name),
+
+                            TextEntry::make('requester_location')
+                                ->label('Zona y campo')
+                                ->icon('heroicon-o-map-pin')
+                                ->state(fn (Ticket $record): ?string => $record->requesterLocationLabel())
+                                ->placeholder('Sin dato')
+                                ->helperText(fn (Ticket $record): ?string => ($contract = $record->requesterContractLabel()) ? 'Contrato '.$contract : null),
 
                             TextEntry::make('assignee.name')
                                 ->label('Asignado a')

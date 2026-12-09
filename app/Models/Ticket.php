@@ -59,6 +59,8 @@ class Ticket extends Model implements HasMedia
         'impact',
         'urgency',
         'requester_id',
+        'requester_zone',
+        'requester_field',
         'assigned_to_id',
         'department_id',
         'category_id',
@@ -101,6 +103,32 @@ class Ticket extends Model implements HasMedia
             'paused_minutes' => 'integer',
             'paused_at' => 'datetime',
         ];
+    }
+
+    /**
+     * "Zona 3 · Campo PORE" del solicitante al crear el ticket, o null.
+     */
+    public function requesterLocationLabel(): ?string
+    {
+        $parts = array_filter([
+            $this->requester_zone,
+            filled($this->requester_field) ? 'Campo '.$this->requester_field : null,
+        ]);
+
+        return $parts === [] ? null : implode(' · ', $parts);
+    }
+
+    /** Contrato ligado al campo del solicitante en el catálogo, o null. */
+    public function requesterContractLabel(): ?string
+    {
+        if (blank($this->requester_field)) {
+            return null;
+        }
+
+        return WorkField::query()
+            ->with('project:id,code,name')
+            ->where('name', $this->requester_field)
+            ->first()?->project?->label;
     }
 
     /** @return BelongsTo<User, $this> */

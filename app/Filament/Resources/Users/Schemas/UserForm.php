@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Users\Schemas;
 
 use App\Enums\ManagementArea;
 use App\Models\User;
+use App\Models\WorkField;
 use Filament\Forms\Components\Placeholder;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
@@ -133,16 +134,26 @@ class UserForm
                     ->maxLength(30),
 
                 Select::make('management_area')
-                    ->label('Gerencia')
+                    ->label('Gerencia / Zona')
                     ->options(ManagementArea::options())
                     ->native(false)
                     ->searchable()
+                    ->live()
                     ->placeholder('Selecciona una gerencia'),
 
-                TextInput::make('field')
+                Select::make('field')
                     ->label('Campo')
-                    ->placeholder('Ej: PORE, SAN MARTIN')
-                    ->maxLength(100),
+                    ->options(function (Get $get, ?string $state): array {
+                        $options = WorkField::options($get('management_area') ?: null);
+
+                        return filled($state) && ! array_key_exists($state, $options)
+                            ? [$state => $state] + $options
+                            : $options;
+                    })
+                    ->native(false)
+                    ->searchable()
+                    ->placeholder('Selecciona un campo')
+                    ->helperText('Lista de campos en Configuración → Campos.'),
 
                 TextInput::make('location_zone')
                     ->label('Ubicación')

@@ -28,6 +28,9 @@ class TicketAssignedNotification extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
+        $location = $this->ticket->requesterLocationLabel();
+        $contract = $this->ticket->requesterContractLabel();
+
         return (new MailMessage)
             ->subject("[{$this->ticket->number}] Ticket asignado a ti")
             ->greeting("Hola {$notifiable->name},")
@@ -35,6 +38,8 @@ class TicketAssignedNotification extends Notification implements ShouldQueue
             ->line("**{$this->ticket->number}** — {$this->ticket->subject}")
             ->line("Prioridad: {$this->ticket->priority->getLabel()}")
             ->line("Solicitante: {$this->ticket->requester->name}")
+            ->lineIf($location !== null, "Zona y campo: {$location}")
+            ->lineIf($contract !== null, "Contrato: {$contract}")
             ->action('Atender ticket', url("/soporte/tickets/{$this->ticket->id}"))
             ->line('Por favor responde lo antes posible.');
     }
@@ -44,7 +49,11 @@ class TicketAssignedNotification extends Notification implements ShouldQueue
     {
         return FilamentNotification::make()
             ->title("Ticket {$this->ticket->number} asignado a ti")
-            ->body("{$this->ticket->subject} · Prioridad {$this->ticket->priority->getLabel()}")
+            ->body(implode(' · ', array_filter([
+                $this->ticket->subject,
+                'Prioridad '.$this->ticket->priority->getLabel(),
+                $this->ticket->requesterLocationLabel(),
+            ])))
             ->icon('heroicon-o-user-plus')
             ->iconColor('info')
             ->actions([

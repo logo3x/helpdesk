@@ -129,4 +129,21 @@ return [
 
         'notify_admins_on_breach' => (bool) env('SLA_ALERTS_NOTIFY_ADMINS', false),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Asignación automática por zona
+    |--------------------------------------------------------------------------
+    |
+    | Al crear un ticket sin asignar, se busca un agente del departamento
+    | del ticket cuya gerencia (zona) coincida con la zona del solicitante
+    | y se le asigna al que tenga menos tickets abiertos. Si no hay agente
+    | para esa zona, el ticket queda sin asignar como siempre.
+    |
+    | 'roles' son los roles que pueden recibir tickets automáticamente.
+    */
+    'zone_assignment' => [
+        'enabled' => (bool) env('TICKETS_ZONE_ASSIGNMENT', true),
+        'roles' => ['agente_soporte'],
+    ],
 ];

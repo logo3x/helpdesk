@@ -11,6 +11,7 @@ use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
+use Filament\Tables\Grouping\Group;
 use Filament\Tables\Table;
 
 class CategoriesTable
@@ -68,7 +69,7 @@ class CategoriesTable
                     ->falseLabel('Solo inactivas'),
             ])
             ->defaultSort('department_id')
-            ->defaultGroup('department.name')
+            ->defaultGroup(Group::make('department.name')->label('Departamento'))
             ->recordActions([
                 EditAction::make(),
             ])

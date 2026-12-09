@@ -3,6 +3,7 @@
 use App\Enums\MaintenanceStatus;
 use App\Filament\Soporte\Pages\MaintenancesReport;
 use App\Models\Asset;
+use App\Models\Department;
 use App\Models\ScheduledMaintenance;
 use App\Models\User;
 use Spatie\Permission\Models\Role;
@@ -104,4 +105,31 @@ it('filterOptions incluye catálogos no vacíos de los activos existentes', func
     expect(array_keys($data['filterOptions']['zones']))
         ->toContain('ZONA 1')
         ->toContain('ZONA 2');
+});
+
+it('el supervisor ve en el informe los mantenimientos de su equipo aunque el activo sea de otro departamento', function () {
+    $ti = Department::factory()->create();
+    $ops = Department::factory()->create();
+
+    $supervisor = User::factory()->create(['department_id' => $ti->id]);
+    $supervisor->assignRole('supervisor_soporte');
+    $agente = User::factory()->create(['department_id' => $ti->id]);
+    $agente->assignRole('agente_soporte');
+    $ajeno = User::factory()->create(['department_id' => $ops->id]);
+    $ajeno->assignRole('agente_soporte');
+
+    $activoOps = Asset::factory()->create(['department_id' => $ops->id]);
+
+    ScheduledMaintenance::factory()->create([
+        'asset_id' => $activoOps->id, 'agent_id' => $agente->id,
+        'status' => MaintenanceStatus::Cumplido, 'scheduled_at' => now()->subDays(3),
+    ]);
+    ScheduledMaintenance::factory()->create([
+        'asset_id' => $activoOps->id, 'agent_id' => $ajeno->id, 'created_by_id' => $ajeno->id,
+        'status' => MaintenanceStatus::Cumplido, 'scheduled_at' => now()->subDays(3),
+    ]);
+
+    $this->actingAs($supervisor);
+
+    expect((new MaintenancesReport)->getViewData()['kpi']['total'])->toBe(1);
 });

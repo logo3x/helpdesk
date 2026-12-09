@@ -1,10 +1,13 @@
 <?php
 
+use App\Filament\Resources\Categories\Pages\ListCategories;
 use App\Livewire\Portal\CreateTicket;
 use App\Models\Category;
 use App\Models\Department;
 use App\Models\User;
+use Filament\Facades\Filament;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 
 it('mantiene la jerarquía padre → hija', function () {
     $dept = Department::factory()->create();
@@ -99,4 +102,17 @@ it('portal: muestra el departamento al seleccionar una categoría', function () 
     Livewire::test(CreateTicket::class)
         ->set('category_id', $category->id)
         ->assertSee('Tecnología de la Información');
+});
+
+it('agrupa el listado de categorías del admin con la etiqueta Departamento', function () {
+    $admin = User::factory()->create();
+    Role::firstOrCreate(['name' => 'super_admin', 'guard_name' => 'web']);
+    $admin->assignRole('super_admin');
+    $this->actingAs($admin);
+    Filament::setCurrentPanel('admin');
+    Category::factory()->create();
+
+    Livewire::test(ListCategories::class)
+        ->assertSee('Departamento:')
+        ->assertDontSee('Department:');
 });

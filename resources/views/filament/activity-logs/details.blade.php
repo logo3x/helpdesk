@@ -52,11 +52,11 @@
                 <tbody class="divide-y divide-gray-200 dark:divide-white/10">
                     @foreach ($fields as $field)
                         <tr>
-                            <td class="px-3 py-2 font-medium">{{ $field }}</td>
+                            <td class="px-3 py-2 font-medium">{{ \App\Filament\Resources\ActivityLogs\Tables\ActivityLogsTable::fieldLabel($field) }}</td>
                             @if (count($old) > 0)
-                                <td class="px-3 py-2 text-danger-600 dark:text-danger-400">{{ $format($old[$field] ?? null) }}</td>
+                                <td class="px-3 py-2 text-danger-600 dark:text-danger-400">{{ $format(\App\Filament\Resources\ActivityLogs\Tables\ActivityLogsTable::fieldValue($activity, $field, $old[$field] ?? null)) }}</td>
                             @endif
-                            <td class="px-3 py-2 text-success-600 dark:text-success-400">{{ $format($new[$field] ?? null) }}</td>
+                            <td class="px-3 py-2 text-success-600 dark:text-success-400">{{ $format(\App\Filament\Resources\ActivityLogs\Tables\ActivityLogsTable::fieldValue($activity, $field, $new[$field] ?? null)) }}</td>
                         </tr>
                     @endforeach
                 </tbody>

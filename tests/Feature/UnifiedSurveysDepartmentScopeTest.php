@@ -154,3 +154,25 @@ it('el supervisor no puede salirse de su departamento con el filtro', function (
 
     expect(pageBuildRows($page))->toHaveCount(0);
 });
+
+it('supervisor_soporte ve las encuestas de mantenimiento que hizo su equipo en activos de otro depto', function () {
+    $ti = Department::factory()->create();
+    $ops = Department::factory()->create();
+
+    $agente = User::factory()->create(['department_id' => $ti->id]);
+    $activo = Asset::factory()->create(['department_id' => $ops->id, 'asset_tag' => 'OPS-01', 'maintenance_responsible_id' => $agente->id]);
+    $otro = Asset::factory()->create(['department_id' => $ops->id, 'asset_tag' => 'OPS-02']);
+
+    $user = User::factory()->create();
+    MaintenanceSurvey::create(['asset_id' => $activo->id, 'user_id' => $user->id, 'rating' => 5, 'responded_at' => now()->subDay()]);
+    MaintenanceSurvey::create(['asset_id' => $otro->id, 'user_id' => $user->id, 'rating' => 2, 'responded_at' => now()->subDay()]);
+
+    $supervisor = User::factory()->create(['department_id' => $ti->id]);
+    $supervisor->assignRole('supervisor_soporte');
+    $this->actingAs($supervisor);
+
+    $rows = pageBuildRows(new UnifiedSurveysReport);
+
+    expect($rows)->toHaveCount(1);
+    expect($rows->first()['related_label'])->toBe('OPS-01');
+});

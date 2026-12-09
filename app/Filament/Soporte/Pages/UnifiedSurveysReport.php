@@ -246,7 +246,11 @@ class UnifiedSurveysReport extends Page
             ->with(['asset:id,asset_tag,hostname,type,department_id', 'asset.department:id,name', 'user:id,name'])
             ->when($windowDays > 0, fn ($q) => $q->where('created_at', '>=', now()->subDays($windowDays)))
             ->when($minRating !== null, fn ($q) => $q->where('rating', '>=', $minRating))
-            ->when($scope !== null, fn ($q) => $q->whereHas('asset', fn ($a) => $a->where('department_id', $scope)));
+            // Del departamento del activo o del equipo que le hace el mantenimiento:
+            // así el supervisor de soporte también ve las encuestas del trabajo de su equipo.
+            ->when($scope !== null, fn ($q) => $q->whereHas('asset', fn ($a) => $a->where(fn ($w) => $w
+                ->where('department_id', $scope)
+                ->orWhereHas('maintenanceResponsible', fn ($r) => $r->where('department_id', $scope)))));
 
         return $query->get()->map(function (MaintenanceSurvey $s): array {
             $asset = $s->asset;

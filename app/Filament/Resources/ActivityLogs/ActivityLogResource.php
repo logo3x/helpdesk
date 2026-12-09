@@ -55,6 +55,7 @@ class ActivityLogResource extends Resource
         'sla' => 'Políticas SLA',
         'configuracion' => 'Configuración',
         'base_conocimiento' => 'Base de conocimiento',
+        'tareas' => 'Tareas',
     ];
 
     /** @var array<string, string> */
@@ -68,6 +69,7 @@ class ActivityLogResource extends Resource
         'App\Models\Category' => 'Categoría',
         'App\Models\Department' => 'Departamento',
         'App\Models\KbArticle' => 'Artículo KB',
+        'App\Models\Task' => 'Tarea',
     ];
 
     public static function canAccess(): bool

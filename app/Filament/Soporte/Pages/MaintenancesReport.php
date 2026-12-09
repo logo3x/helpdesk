@@ -326,8 +326,15 @@ class MaintenancesReport extends Page
             return $query;
         }
 
-        if ($user instanceof User && $user->hasRole('supervisor_soporte') && $user->department_id) {
-            return $query->whereHas('asset', fn ($q) => $q->where('department_id', $user->department_id));
+        if ($user instanceof User && $user->hasRole('supervisor_soporte')) {
+            return $query->where(function ($q) use ($user): void {
+                $q->where('agent_id', $user->id)
+                    ->orWhere('created_by_id', $user->id);
+                if ($user->department_id) {
+                    $q->orWhereHas('asset', fn ($aq) => $aq->where('department_id', $user->department_id))
+                        ->orWhereHas('agent', fn ($uq) => $uq->where('department_id', $user->department_id));
+                }
+            });
         }
 
         return $query->where('agent_id', $user->id);

@@ -1,8 +1,12 @@
 <?php
 
+use App\Enums\TicketPriority;
 use App\Filament\Resources\ActivityLogs\ActivityLogResource;
 use App\Filament\Resources\ActivityLogs\Pages\ListActivityLogs;
+use App\Filament\Resources\ActivityLogs\Tables\ActivityLogsTable;
 use App\Models\Department;
+use App\Models\Task;
+use App\Models\Ticket;
 use App\Models\TicketComment;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
@@ -198,4 +202,37 @@ it('por defecto muestra el último mes, busca por nombre y no consulta fila por 
     $component->searchTable('Buscado Pérez')
         ->assertCanSeeTableRecords([Activity::where('causer_id', $buscado->id)->first()])
         ->assertCountTableRecords(1);
+});
+
+it('muestra tareas y comentarios con etiquetas en español', function () {
+    $agent = User::factory()->create();
+    $agent->assignRole('agente_soporte');
+    $this->actingAs($agent);
+
+    $task = Task::factory()->create(['title' => 'Revisar antivirus']);
+    $comment = TicketComment::factory()->create(['user_id' => $agent->id]);
+
+    $taskLog = Activity::forSubject($task)->firstOrFail();
+    $commentLog = Activity::forSubject($comment)->firstOrFail();
+
+    expect(ActivityLogResource::MODULES[$taskLog->log_name])->toBe('Tareas')
+        ->and(ActivityLogsTable::subjectLabel($taskLog))->toBe('Tarea Revisar antivirus')
+        ->and(ActivityLogsTable::subjectLabel($commentLog))->toBe('Comentario en el ticket '.$comment->ticket->number);
+});
+
+it('el detalle de cambios muestra campos y valores legibles, no los nombres técnicos', function () {
+    $agent = User::factory()->create(['name' => 'Agente Uno']);
+    $this->actingAs($agent);
+
+    $ticket = Ticket::factory()->create(['priority' => TicketPriority::Alta]);
+    $ticket->update(['priority' => TicketPriority::Media, 'assigned_to_id' => $agent->id]);
+    $activity = Activity::forSubject($ticket)->where('event', 'updated')->latest('id')->firstOrFail();
+
+    $html = view('filament.activity-logs.details', ['activity' => $activity, 'subject' => 'Ticket'])->render();
+
+    expect($html)->toContain('Prioridad')
+        ->toContain(TicketPriority::Media->getLabel())
+        ->toContain('Asignado a')
+        ->toContain('Agente Uno')
+        ->not->toContain('>priority<');
 });

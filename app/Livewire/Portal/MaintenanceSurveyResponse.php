@@ -3,7 +3,7 @@
 namespace App\Livewire\Portal;
 
 use App\Models\MaintenanceSurvey;
-use Filament\Notifications\Notification;
+use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -35,7 +35,7 @@ class MaintenanceSurveyResponse extends Component
         ]);
 
         if (! $this->survey->isPending()) {
-            Notification::make()->title('Ya respondiste esta encuesta.')->warning()->send();
+            Flux::toast(text: 'Ya respondiste esta encuesta.', variant: 'warning');
 
             return;
         }
@@ -46,11 +46,7 @@ class MaintenanceSurveyResponse extends Component
             'responded_at' => now(),
         ])->save();
 
-        Notification::make()
-            ->title('¡Gracias por tu respuesta!')
-            ->body('Tu calificación fue registrada.')
-            ->success()
-            ->send();
+        Flux::toast(text: 'Tu calificación fue registrada.', heading: '¡Gracias por tu respuesta!', variant: 'success');
 
         $this->redirect(route('portal.assets.index'), navigate: true);
     }

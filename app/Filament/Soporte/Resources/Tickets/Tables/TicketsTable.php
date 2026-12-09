@@ -2,6 +2,7 @@
 
 namespace App\Filament\Soporte\Resources\Tickets\Tables;
 
+use App\Enums\ManagementArea;
 use App\Enums\TicketImpact;
 use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
@@ -11,6 +12,7 @@ use App\Models\Category;
 use App\Models\Department;
 use App\Models\Ticket;
 use App\Models\User;
+use App\Models\WorkField;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -67,6 +69,14 @@ class TicketsTable
                 TextColumn::make('requester.name')
                     ->label('Solicitante')
                     ->searchable(),
+
+                TextColumn::make('requester_zone')
+                    ->label('Zona / campo')
+                    ->placeholder('—')
+                    ->description(fn (Ticket $record): ?string => $record->requester_field)
+                    ->searchable(['requester_zone', 'requester_field'])
+                    ->sortable()
+                    ->toggleable(),
 
                 TextColumn::make('assignee.name')
                     ->label('Asignado a')
@@ -157,6 +167,22 @@ class TicketsTable
                         ->pluck('name', 'id')
                         ->all())
                     ->searchable(),
+
+                SelectFilter::make('requester_zone')
+                    ->label('Zona')
+                    ->options(ManagementArea::options())
+                    ->multiple(),
+
+                SelectFilter::make('requester_field')
+                    ->label('Campo')
+                    ->options(fn (): array => WorkField::query()->orderBy('name')->pluck('name', 'name')->all())
+                    ->searchable()
+                    ->multiple(),
+
+                Filter::make('my_zone')
+                    ->label('De mi zona')
+                    ->visible(fn (): bool => filled(auth()->user()?->management_area))
+                    ->query(fn (Builder $query) => $query->where('requester_zone', auth()->user()?->management_area)),
 
                 Filter::make('only_open')
                     ->label('Solo abiertos')

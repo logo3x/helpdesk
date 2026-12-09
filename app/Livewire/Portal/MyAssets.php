@@ -8,7 +8,7 @@ use App\Models\MaintenanceSurvey;
 use App\Models\User;
 use App\Notifications\AssetHandoverConfirmedNotification;
 use Barryvdh\DomPDF\Facade\Pdf;
-use Filament\Notifications\Notification;
+use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Notification as MailNotification;
@@ -85,11 +85,7 @@ class MyAssets extends Component
         $recipients = User::role(['super_admin', 'admin', 'supervisor_soporte'])->get();
         MailNotification::send($recipients, new AssetHandoverConfirmedNotification($handover));
 
-        Notification::make()
-            ->title('Recepción confirmada')
-            ->body("Acta #{$handover->acta_number} marcada como recibida. Se notificó al equipo de soporte.")
-            ->success()
-            ->send();
+        Flux::toast(text: "Acta #{$handover->acta_number} marcada como recibida. Se notificó al equipo de soporte.", heading: 'Recepción confirmada', variant: 'success');
     }
 
     public function acceptAsset(int $assetId): void
@@ -135,11 +131,7 @@ class MyAssets extends Component
             $handover->forceFill(['accepted_pdf_path' => $path])->save();
         }
 
-        Notification::make()
-            ->title('Activo confirmado')
-            ->body('Has confirmado la recepción del activo.')
-            ->success()
-            ->send();
+        Flux::toast(text: 'Has confirmado la recepción del activo.', heading: 'Activo confirmado', variant: 'success');
     }
 
     public function render(): View

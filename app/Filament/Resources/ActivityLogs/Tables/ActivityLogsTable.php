@@ -3,12 +3,15 @@
 namespace App\Filament\Resources\ActivityLogs\Tables;
 
 use App\Filament\Resources\ActivityLogs\ActivityLogResource;
+use App\Models\Category;
+use App\Models\Department;
 use App\Models\TicketComment;
 use App\Models\User;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\TimePicker;
+use Filament\Support\Contracts\HasLabel;
 use Filament\Support\Enums\Width;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Enums\FiltersLayout;
@@ -90,7 +93,8 @@ class ActivityLogsTable
                 TextColumn::make('properties.ip')
                     ->label('IP')
                     ->placeholder('—')
-                    ->toggleable(),
+                    // Oculta por defecto: en pantallas de 1280 px empujaba "Ver cambios" fuera de la tabla.
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
                 SelectFilter::make('causer')
@@ -212,9 +216,70 @@ class ActivityLogsTable
             : '#'.$record->subject_id.' (eliminado)';
 
         if ($subject instanceof TicketComment && $subject->ticket) {
-            return "{$type} en ticket {$subject->ticket->number}";
+            return "Comentario en el ticket {$subject->ticket->number}";
         }
 
         return "{$type} {$name}";
+    }
+
+    /** @var array<string, string> */
+    public const FIELD_LABELS = [
+        'status' => 'Estado',
+        'priority' => 'Prioridad',
+        'impact' => 'Impacto',
+        'urgency' => 'Urgencia',
+        'assigned_to_id' => 'Asignado a',
+        'agent_id' => 'Agente',
+        'user_id' => 'Usuario',
+        'department_id' => 'Departamento',
+        'category_id' => 'Categoría',
+        'name' => 'Nombre',
+        'email' => 'Correo',
+        'title' => 'Título',
+        'description' => 'Descripción',
+        'body' => 'Mensaje',
+        'is_active' => 'Activo',
+        'is_private' => 'Nota interna',
+        'scheduled_at' => 'Fecha programada',
+        'due_at' => 'Fecha límite',
+        'progress_percent' => 'Avance (%)',
+        'observations' => 'Observaciones',
+        'not_completed_reason' => 'Motivo de no cumplimiento',
+    ];
+
+    /**
+     * Nombre legible de un campo del detalle de cambios.
+     */
+    public static function fieldLabel(string $field): string
+    {
+        return self::FIELD_LABELS[$field] ?? ucfirst(str_replace('_', ' ', preg_replace('/_id$/', '', $field)));
+    }
+
+    /**
+     * Valor legible: etiqueta del enum o nombre del registro relacionado en vez del valor crudo.
+     */
+    public static function fieldValue(Activity $activity, string $field, mixed $value): mixed
+    {
+        if ($value === null || $value === '' || is_array($value) || is_bool($value)) {
+            return $value;
+        }
+
+        $related = ['assigned_to_id' => User::class, 'agent_id' => User::class, 'user_id' => User::class, 'department_id' => Department::class, 'category_id' => Category::class][$field] ?? null;
+        if ($related !== null) {
+            return $related::query()->whereKey($value)->value('name') ?? $value;
+        }
+
+        $class = $activity->subject_type;
+        if ($class && class_exists($class) && is_subclass_of($class, Model::class)) {
+            $cast = (new $class)->getCasts()[$field] ?? null;
+            if ($cast && enum_exists($cast) && method_exists($cast, 'tryFrom')) {
+                $case = $cast::tryFrom($value);
+                if ($case instanceof HasLabel) {
+                    return $case->getLabel();
+                }
+            }
+        }
+
+        return $value;
     }
 }

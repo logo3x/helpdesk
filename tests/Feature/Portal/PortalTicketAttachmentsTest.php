@@ -19,7 +19,8 @@ beforeEach(function () {
     Storage::fake('local');
     Storage::fake('public');
 
-    $this->requester = User::factory()->create();
+    // Con zona y campo en el perfil el formulario no los pide.
+    $this->requester = User::factory()->create(['management_area' => 'Zona 1', 'field' => 'PORE']);
     $this->requester->assignRole('usuario_final');
 });
 

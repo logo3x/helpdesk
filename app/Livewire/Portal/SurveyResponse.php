@@ -3,7 +3,7 @@
 namespace App\Livewire\Portal;
 
 use App\Models\SatisfactionSurvey;
-use Filament\Notifications\Notification;
+use Flux\Flux;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -63,7 +63,7 @@ class SurveyResponse extends Component
         ]);
 
         if (! $this->survey->isPending()) {
-            Notification::make()->title('Ya respondiste esta encuesta.')->warning()->send();
+            Flux::toast(text: 'Ya respondiste esta encuesta.', variant: 'warning');
 
             return;
         }
@@ -85,11 +85,7 @@ class SurveyResponse extends Component
             'responded_at' => now(),
         ])->save();
 
-        Notification::make()
-            ->title('¡Gracias por tu calificación!')
-            ->body('Tu opinión nos ayuda a mejorar el servicio.')
-            ->success()
-            ->send();
+        Flux::toast(text: 'Tu opinión nos ayuda a mejorar el servicio.', heading: '¡Gracias por tu calificación!', variant: 'success');
 
         $this->redirect(route('portal.tickets.index'), navigate: true);
     }

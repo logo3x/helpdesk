@@ -2,13 +2,10 @@
 
 namespace App\Livewire\Portal;
 
-use App\Enums\ManagementArea;
 use App\Enums\TicketImpact;
 use App\Enums\TicketPriority;
 use App\Enums\TicketUrgency;
 use App\Models\Category;
-use App\Models\User;
-use App\Models\WorkField;
 use App\Services\TicketAttachmentService;
 use App\Services\TicketService;
 use Flux\Flux;
@@ -39,45 +36,6 @@ class CreateTicket extends Component
     /** @var array<int, TemporaryUploadedFile> */
     public array $attachments = [];
 
-    /** Zona del solicitante (gerencia); se pide solo si el perfil no la tiene. */
-    public string $requester_zone = '';
-
-    /** Campo del solicitante; se pide solo si el perfil no lo tiene. */
-    public string $requester_field = '';
-
-    public function mount(): void
-    {
-        $user = $this->requester();
-
-        $this->requester_zone = (string) ($user->management_area ?? '');
-        $this->requester_field = (string) ($user->field ?? '');
-    }
-
-    /** True si falta la zona o el campo en el perfil y hay que pedirlos. */
-    public function getNeedsLocationProperty(): bool
-    {
-        $user = $this->requester();
-
-        return blank($user->management_area) || blank($user->field);
-    }
-
-    /**
-     * Campos del catálogo para la zona elegida.
-     *
-     * @return array<string, string>
-     */
-    public function getFieldOptionsProperty(): array
-    {
-        return WorkField::options($this->requester_zone ?: null);
-    }
-
-    public function updatedRequesterZone(): void
-    {
-        if ($this->requester_field !== '' && ! array_key_exists($this->requester_field, $this->fieldOptions)) {
-            $this->requester_field = '';
-        }
-    }
-
     /**
      * @return array<string, mixed>
      */
@@ -91,38 +49,7 @@ class CreateTicket extends Component
             'urgency' => ['required', Rule::enum(TicketUrgency::class)],
             'attachments' => ['nullable', 'array', 'max:5'],
             'attachments.*' => TicketAttachmentService::uploadRules(),
-            ...$this->locationRules(),
         ];
-    }
-
-    /**
-     * Reglas de zona y campo: solo aplican si el perfil no los tiene. El
-     * campo es obligatorio cuando la zona tiene campos en el catálogo.
-     *
-     * @return array<string, mixed>
-     */
-    protected function locationRules(): array
-    {
-        if (! $this->needsLocation) {
-            return [];
-        }
-
-        $hasFields = $this->fieldOptions !== [];
-
-        return [
-            'requester_zone' => ['required', Rule::enum(ManagementArea::class)],
-            'requester_field' => $hasFields
-                ? ['required', 'string', Rule::in(array_keys($this->fieldOptions))]
-                : ['nullable', 'string', 'max:100'],
-        ];
-    }
-
-    protected function requester(): User
-    {
-        /** @var User $user */
-        $user = auth()->user();
-
-        return $user;
     }
 
     /**
@@ -138,8 +65,6 @@ class CreateTicket extends Component
             'urgency' => 'urgencia',
             'attachments' => 'adjuntos',
             'attachments.*' => 'adjunto',
-            'requester_zone' => 'zona',
-            'requester_field' => 'campo',
         ];
     }
 
@@ -166,7 +91,7 @@ class CreateTicket extends Component
     {
         $data = $this->validate();
 
-        $ticket = app(TicketService::class)->create($this->requester(), $data);
+        $ticket = app(TicketService::class)->create(auth()->user(), $data);
 
         foreach ($this->attachments as $file) {
             $ticket->addMedia($file->getRealPath())
@@ -210,7 +135,6 @@ class CreateTicket extends Component
         return view('livewire.portal.create-ticket', [
             'categoryRootsByDept' => $rootsByDept,
             'categoriesIndex' => $all->keyBy('id'),
-            'zoneOptions' => ManagementArea::options(),
         ]);
     }
 }

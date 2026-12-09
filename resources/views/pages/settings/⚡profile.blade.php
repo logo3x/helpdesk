@@ -156,27 +156,12 @@ new #[Layout('layouts.portal')] #[Title('Profile settings')] class extends Compo
                 <flux:input wire:model="identification" label="Cédula / Identificación" type="text" autocomplete="off" placeholder="Ej: 12345678" />
                 <flux:input wire:model="position" label="Cargo" type="text" autocomplete="off" placeholder="Ej: Técnico de campo" />
                 <flux:input wire:model="phone" label="Teléfono" type="tel" autocomplete="tel" placeholder="Ej: 3001234567" />
-                <flux:select wire:model.live="management_area" label="Gerencia / Zona" placeholder="Selecciona una gerencia">
+                <flux:select wire:model="management_area" label="Gerencia" placeholder="Selecciona una gerencia">
                     @foreach (\App\Enums\ManagementArea::cases() as $g)
                         <flux:select.option value="{{ $g->value }}">{{ $g->label() }}</flux:select.option>
                     @endforeach
                 </flux:select>
-                @php
-                    // Campos del catálogo de la zona; si el valor actual no está, se conserva.
-                    $fieldOptions = \App\Models\WorkField::options($management_area ?: null);
-                    if ($field !== '' && ! array_key_exists($field, $fieldOptions)) {
-                        $fieldOptions = [$field => $field] + $fieldOptions;
-                    }
-                @endphp
-                @if ($fieldOptions !== [])
-                    <flux:select wire:model="field" label="Campo" placeholder="Selecciona tu campo" wire:key="profile-field-{{ $management_area }}">
-                        @foreach ($fieldOptions as $value => $label)
-                            <flux:select.option value="{{ $value }}">{{ $label }}</flux:select.option>
-                        @endforeach
-                    </flux:select>
-                @else
-                    <flux:input wire:model="field" label="Campo" type="text" autocomplete="off" placeholder="Ej: PORE, SAN MARTIN" />
-                @endif
+                <flux:input wire:model="field" label="Campo" type="text" autocomplete="off" placeholder="Ej: PORE, SAN MARTIN" />
                 <flux:input wire:model="location_zone" label="Ubicación" type="text" autocomplete="off" placeholder="Ej: Bodega central, Piso 3" />
             </div>
 

@@ -13,7 +13,6 @@ use App\Models\Ticket;
 use App\Models\TicketComment;
 use App\Models\TicketCounter;
 use App\Models\User;
-use App\Models\WorkField;
 use App\Notifications\TicketAssignedNotification;
 use App\Notifications\TicketCreatedNotification;
 use App\Notifications\TicketReceivedFromTransferNotification;
@@ -57,18 +56,15 @@ class TicketService
      *     category_id?: int|null,
      *     department_id?: int|null,
      *     assigned_to_id?: int|null,
-     *     requester_zone?: string|null,
-     *     requester_field?: string|null,
      * }  $data
      */
     public function create(User $requester, array $data): Ticket
     {
-        [$requesterZone, $requesterField] = $this->resolveRequesterLocation($requester, $data);
         $impact = $this->normaliseImpact($data['impact'] ?? TicketImpact::Medio);
         $urgency = $this->normaliseUrgency($data['urgency'] ?? TicketUrgency::Media);
         $priority = TicketPriority::fromMatrix($impact, $urgency);
 
-        $ticket = DB::transaction(function () use ($requester, $data, $impact, $urgency, $priority, $requesterZone, $requesterField): Ticket {
+        $ticket = DB::transaction(function () use ($requester, $data, $impact, $urgency, $priority): Ticket {
             // El depto del ticket se deriva de la categoría elegida
             // (cada categoría pertenece a un depto). Fallback al depto
             // explícito del payload, y luego al depto del solicitante.
@@ -94,8 +90,6 @@ class TicketService
                 'impact' => $impact,
                 'urgency' => $urgency,
                 'requester_id' => $requester->id,
-                'requester_zone' => $requesterZone,
-                'requester_field' => $requesterField,
                 'assigned_to_id' => $data['assigned_to_id'] ?? null,
                 'department_id' => $departmentId,
                 'category_id' => $categoryId,
@@ -107,45 +101,7 @@ class TicketService
 
         $requester->notify(new TicketCreatedNotification($ticket));
 
-        if ($ticket->assigned_to_id === null) {
-            $zoneAgent = app(TicketZoneAssigner::class)->agentFor($ticket);
-
-            if ($zoneAgent !== null) {
-                $this->assign($ticket, $zoneAgent, autoComment: false);
-            }
-        }
-
         return $ticket;
-    }
-
-    /**
-     * Zona y campo del solicitante para el ticket: lo que venga en el
-     * formulario o, si no, lo de su perfil. Si el campo está en el
-     * catálogo y no hay zona, se usa la zona del campo. Lo que el perfil
-     * tenga vacío se completa con lo recibido, para no volver a pedirlo.
-     *
-     * @param  array<string, mixed>  $data
-     * @return array{0: ?string, 1: ?string}
-     */
-    protected function resolveRequesterLocation(User $requester, array $data): array
-    {
-        $field = filled($data['requester_field'] ?? null) ? trim((string) $data['requester_field']) : ($requester->field ?: null);
-        $zone = filled($data['requester_zone'] ?? null) ? trim((string) $data['requester_zone']) : ($requester->management_area ?: null);
-
-        if ($zone === null && $field !== null) {
-            $zone = WorkField::findByName($field)?->management_area?->value;
-        }
-
-        $profileUpdates = array_filter([
-            'management_area' => blank($requester->management_area) ? $zone : null,
-            'field' => blank($requester->field) ? $field : null,
-        ]);
-
-        if ($profileUpdates !== []) {
-            $requester->forceFill($profileUpdates)->save();
-        }
-
-        return [$zone, $field];
     }
 
     /**

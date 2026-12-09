@@ -101,3 +101,31 @@ it('no resetea received_confirmed_at si ya estaba confirmado', function () {
 
     expect($handover->fresh()->received_confirmed_at->timestamp)->toBe($alreadyConfirmedAt->timestamp);
 });
+
+it('con un acta pendiente muestra solo «Confirmar recepción», no «Aceptar activo»', function () {
+    $user = User::factory()->create();
+    $asset = Asset::create(['asset_tag' => 'P-1', 'status' => 'active', 'user_id' => $user->id]);
+    AssetHandover::create([
+        'acta_number' => 1001, 'asset_id' => $asset->id,
+        'received_by_user_id' => $user->id,
+        'delivered_at' => now()->subDay(),
+        'condition_at_delivery' => 'bueno',
+        'template_version' => 'IT-ADM1-F-5_v3',
+    ]);
+
+    Livewire::actingAs($user)
+        ->test(MyAssets::class)
+        ->assertSee('Confirmar recepción')
+        ->assertDontSee('Aceptar activo');
+});
+
+it('sin acta pendiente sigue mostrando «Aceptar activo» y habla de TI, no de IT', function () {
+    $user = User::factory()->create();
+    Asset::create(['asset_tag' => 'P-2', 'status' => 'active', 'user_id' => $user->id]);
+
+    Livewire::actingAs($user)
+        ->test(MyAssets::class)
+        ->assertSee('Aceptar activo')
+        ->assertSee('equipo de TI')
+        ->assertDontSee('equipo de IT');
+});

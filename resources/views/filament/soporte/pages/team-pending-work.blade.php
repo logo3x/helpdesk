@@ -124,10 +124,11 @@
                                     </span>
                                 </th>
                                 @foreach ($columns as $column)
-                                    <th class="whitespace-nowrap px-3 py-2.5 text-center font-semibold"
+                                    {{-- Encabezados en dos líneas: con nowrap la tabla no cabía a 1280 px y «% a tiempo» quedaba cortada. --}}
+                                    <th class="px-2 py-2.5 text-center align-bottom font-semibold leading-tight"
                                         @if ($sortState['column'] === $column['key']) aria-sort="{{ $sortState['direction'] === 'desc' ? 'descending' : 'ascending' }}" @endif>
                                         <span class="inline-flex items-center gap-1">
-                                            <button type="button" wire:click="sortTeam('{{ $column['key'] }}')" class="inline-flex items-center gap-1 hover:text-gray-950 dark:hover:text-white" title="Ordenar por {{ mb_strtolower($column['label']) }}">
+                                            <button type="button" wire:click="sortTeam('{{ $column['key'] }}')" class="inline-flex max-w-[6.5rem] items-center gap-1 text-balance hover:text-gray-950 dark:hover:text-white" title="Ordenar por {{ mb_strtolower($column['label']) }}">
                                                 {{ $column['label'] }} <span class="text-[0.65rem] opacity-60">{{ $sortArrow($column['key']) }}</span>
                                             </button>
                                             {{ $this::helpLabel('', $column['help']) }}
@@ -151,25 +152,25 @@
                                             {{ $row['role'] ?? 'Sin rol' }}@if ($isAdmin && $row['department']) · {{ $row['department'] }}@endif
                                         </p>
                                     </td>
-                                    <td class="px-3 py-3 text-center tabular-nums text-gray-950 dark:text-white">{{ $row['open'] }}</td>
+                                    <td class="px-2 py-3 text-center tabular-nums text-gray-950 dark:text-white">{{ $row['open'] }}</td>
                                     <td @class([
-                                        'px-3 py-3 text-center tabular-nums',
+                                        'px-2 py-3 text-center tabular-nums',
                                         'font-semibold text-danger-600 dark:text-danger-400' => $row['overdue'] > 0,
                                         'text-gray-400 dark:text-gray-500' => $row['overdue'] === 0,
                                     ])>{{ $row['overdue'] }}</td>
                                     <td @class([
-                                        'px-3 py-3 text-center tabular-nums',
+                                        'px-2 py-3 text-center tabular-nums',
                                         'font-semibold text-amber-600 dark:text-amber-400' => $row['due_soon'] > 0,
                                         'text-gray-400 dark:text-gray-500' => $row['due_soon'] === 0,
                                     ])>{{ $row['due_soon'] }}</td>
-                                    <td class="px-3 py-3 text-center tabular-nums text-gray-700 dark:text-gray-200">{{ $row['awaiting'] }}</td>
+                                    <td class="px-2 py-3 text-center tabular-nums text-gray-700 dark:text-gray-200">{{ $row['awaiting'] }}</td>
                                     <td @class([
-                                        'px-3 py-3 text-center tabular-nums',
+                                        'px-2 py-3 text-center tabular-nums',
                                         'font-semibold text-rose-600 dark:text-rose-400' => $row['returned'] > 0,
                                         'text-gray-400 dark:text-gray-500' => $row['returned'] === 0,
                                     ])>{{ $row['returned'] }}</td>
-                                    <td class="px-3 py-3 text-center tabular-nums text-gray-700 dark:text-gray-200">{{ $row['completed'] }}</td>
-                                    <td class="px-3 py-3 text-center tabular-nums">
+                                    <td class="px-2 py-3 text-center tabular-nums text-gray-700 dark:text-gray-200">{{ $row['completed'] }}</td>
+                                    <td class="px-2 py-3 text-center tabular-nums">
                                         @if ($row['on_time_percent'] === null)
                                             <span class="text-gray-400 dark:text-gray-500">—</span>
                                         @else

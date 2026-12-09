@@ -44,7 +44,7 @@ class SatisfactionSurveyInfolist
                         if ($record->isPending()) {
                             return [
                                 TextEntry::make('status_pending')
-                                    ->label('')
+                                    ->hiddenLabel()
                                     ->default('⏳ El usuario aún no ha respondido esta encuesta.')
                                     ->color('warning'),
                             ];
@@ -82,7 +82,7 @@ class SatisfactionSurveyInfolist
                 Section::make('Comentario del usuario')
                     ->schema([
                         TextEntry::make('comment')
-                            ->label('')
+                            ->hiddenLabel()
                             ->placeholder('Sin comentario.')
                             ->columnSpanFull(),
                     ])

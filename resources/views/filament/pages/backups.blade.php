@@ -40,7 +40,7 @@
                     'ring-danger-300 dark:ring-danger-500/40' => ! $card['healthy'],
                 ])>
                     <header class="flex items-start justify-between gap-3">
-                        <div class="flex items-center gap-3">
+                        <div class="flex min-w-0 items-center gap-3">
                             <span @class([
                                 'flex size-10 items-center justify-center rounded-lg',
                                 'bg-sky-50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400' => $type === \App\Enums\BackupType::Database,
@@ -57,7 +57,8 @@
                             </div>
                         </div>
 
-                        <x-filament::badge :color="$card['healthy'] ? 'success' : 'danger'" :icon="$card['healthy'] ? 'heroicon-m-check-circle' : 'heroicon-m-exclamation-circle'">
+                        {{-- shrink-0: a 1280 px el título largo encogía la insignia hasta «S…». --}}
+                        <x-filament::badge class="shrink-0" :color="$card['healthy'] ? 'success' : 'danger'" :icon="$card['healthy'] ? 'heroicon-m-check-circle' : 'heroicon-m-exclamation-circle'">
                             {{ $card['healthy'] ? 'Sano' : 'Revisar' }}
                         </x-filament::badge>
                     </header>
@@ -67,7 +68,7 @@
                             <dt class="text-xs text-gray-500 dark:text-gray-400">Último respaldo</dt>
                             <dd class="font-medium text-gray-950 dark:text-white">
                                 @if ($card['latest'])
-                                    {{ $card['latest']['date']->format('d/m/Y h:i a') }}
+                                    {{ $card['latest']['date']->translatedFormat('d/m/Y h:i a') }}
                                     <span class="block text-xs font-normal text-gray-500 dark:text-gray-400">{{ $card['latest']['date']->diffForHumans() }}</span>
                                 @else
                                     <span class="text-gray-500 dark:text-gray-400">Sin respaldos</span>
@@ -92,7 +93,7 @@
 
                     @if ($card['lastFailed'])
                         <div class="rounded-lg bg-danger-50 p-3 text-xs text-danger-700 dark:bg-danger-500/10 dark:text-danger-300">
-                            <p class="font-semibold">Último intento fallido{{ $card['lastFailedAt'] ? ' · '.$card['lastFailedAt']->format('d/m/Y h:i a') : '' }}</p>
+                            <p class="font-semibold">Último intento fallido{{ $card['lastFailedAt'] ? ' · '.$card['lastFailedAt']->translatedFormat('d/m/Y h:i a') : '' }}</p>
                             <p class="mt-1 break-words">{{ \Illuminate\Support\Str::limit((string) $card['lastError'], 300) }}</p>
                         </div>
                     @elseif (! $card['latest'])

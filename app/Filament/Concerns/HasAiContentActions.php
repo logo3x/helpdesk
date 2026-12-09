@@ -29,7 +29,7 @@ trait HasAiContentActions
     protected function generateWithAiAction(): Action
     {
         return Action::make('aiGenerate')
-            ->label('✨ Generar con IA')
+            ->label('Generar con IA')
             ->color('info')
             ->icon('heroicon-o-sparkles')
             ->modalHeading('Generar contenido con IA')
@@ -85,7 +85,7 @@ trait HasAiContentActions
     protected function refineWithAiAction(): Action
     {
         return Action::make('aiRefine')
-            ->label('🪄 Refinar con IA')
+            ->label('Refinar con IA')
             ->color('gray')
             ->icon('heroicon-o-pencil-square')
             ->modalHeading('Refinar contenido con IA')

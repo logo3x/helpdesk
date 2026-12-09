@@ -13,6 +13,12 @@
                 </x-slot>
             </flux:brand>
 
+            {{-- Logo compacto en celular (el brand completo se oculta bajo lg). --}}
+            <a href="{{ route('portal.home') }}" wire:navigate class="lg:hidden" aria-label="Inicio">
+                <img src="{{ asset('images/logo-confipetrol-dark.png') }}" alt="Confipetrol" class="block h-6 w-auto dark:hidden" />
+                <img src="{{ asset('images/logo-confipetrol.png') }}" alt="Confipetrol" class="hidden h-6 w-auto dark:block" />
+            </a>
+
             <flux:navbar class="-mb-px max-lg:hidden">
                 <flux:navbar.item icon="home" :href="route('portal.home')" :current="request()->routeIs('portal.home')" wire:navigate>
                     Inicio
@@ -76,28 +82,32 @@
             </flux:dropdown>
         </flux:header>
 
-        {{-- Mobile nav --}}
-        <flux:header class="lg:hidden border-b border-zinc-200 dark:border-zinc-700">
-            <flux:navbar>
-                <flux:navbar.item icon="home" :href="route('portal.home')" :current="request()->routeIs('portal.home')" wire:navigate>
-                    Inicio
-                </flux:navbar.item>
-                <flux:navbar.item icon="plus-circle" :href="route('portal.tickets.create')" :current="request()->routeIs('portal.tickets.create')" wire:navigate>
-                    Crear
-                </flux:navbar.item>
-                <flux:navbar.item icon="inbox" :href="route('portal.tickets.index')" :current="request()->routeIs('portal.tickets.index')" wire:navigate>
-                    Mis tickets
-                </flux:navbar.item>
-                <flux:navbar.item icon="computer-desktop" :href="route('portal.assets.index')" :current="request()->routeIs('portal.assets.*')" wire:navigate>
-                    Activos
-                </flux:navbar.item>
-                <flux:navbar.item icon="book-open" :href="route('portal.kb.index')" :current="request()->routeIs('portal.kb.*')" wire:navigate>
-                    Ayuda
-                </flux:navbar.item>
-            </flux:navbar>
-        </flux:header>
-
         <flux:main container>
+            {{-- Mobile nav: va dentro de main (no como segundo flux:header, que comparte
+                 [grid-area:header] y se monta encima de la campana y el avatar). --}}
+            <nav class="lg:hidden -mx-6 -mt-6 mb-6 overflow-x-auto border-b border-zinc-200 px-3 dark:border-zinc-700" aria-label="Menú del portal">
+                <flux:navbar class="w-max">
+                    <flux:navbar.item icon="home" :href="route('portal.home')" :current="request()->routeIs('portal.home')" wire:navigate>
+                        Inicio
+                    </flux:navbar.item>
+                    <flux:navbar.item icon="plus-circle" :href="route('portal.tickets.create')" :current="request()->routeIs('portal.tickets.create')" wire:navigate>
+                        Crear
+                    </flux:navbar.item>
+                    <flux:navbar.item icon="inbox" :href="route('portal.tickets.index')" :current="request()->routeIs('portal.tickets.index')" wire:navigate>
+                        Mis tickets
+                    </flux:navbar.item>
+                    <flux:navbar.item icon="computer-desktop" :href="route('portal.assets.index')" :current="request()->routeIs('portal.assets.*')" wire:navigate>
+                        Activos
+                    </flux:navbar.item>
+                    <flux:navbar.item icon="chat-bubble-left-right" :href="route('portal.chatbot')" :current="request()->routeIs('portal.chatbot')" wire:navigate>
+                        Asistente
+                    </flux:navbar.item>
+                    <flux:navbar.item icon="book-open" :href="route('portal.kb.index')" :current="request()->routeIs('portal.kb.*')" wire:navigate>
+                        Ayuda
+                    </flux:navbar.item>
+                </flux:navbar>
+            </nav>
+
             {{ $slot }}
         </flux:main>
 

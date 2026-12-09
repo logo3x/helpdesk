@@ -143,3 +143,29 @@ it('filters by department when departmentId is set', function () {
         ->set('departmentId', (string) $deptA->id)
         ->assertViewHas('summary', fn ($summary) => $summary['assistant_messages'] === 1);
 });
+
+it('cuenta todos los votos 👍/👎 por origen y por artículo (no 1/0)', function () {
+    $session = ChatSession::create(['user_id' => $this->admin->id, 'status' => 'active', 'channel' => 'web']);
+    $article = KbArticle::factory()->create(['title' => 'Restablecer la VPN']);
+
+    $vote = fn (?bool $helpful) => ChatMessage::create([
+        'chat_session_id' => $session->id, 'role' => 'assistant', 'content' => 'R',
+        'source_kind' => 'kb_high', 'kb_article_id' => $article->id, 'helpful' => $helpful,
+    ]);
+    foreach ([true, true, true, false, false, null] as $helpful) {
+        $vote($helpful);
+    }
+
+    Livewire::test(ChatbotMetrics::class)
+        ->assertViewHas('sourceBreakdown', function (array $rows): bool {
+            $kbHigh = collect($rows)->firstWhere('source_kind', 'kb_high');
+
+            return $kbHigh['total'] === 6 && $kbHigh['helpful'] === 3 && $kbHigh['not_helpful'] === 2;
+        })
+        ->assertViewHas('topUnhelpful', function (array $rows) use ($article): bool {
+            $row = collect($rows)->firstWhere('article_id', $article->id);
+
+            // 5 votados: 3 útiles → CSAT 60 %.
+            return $row['helpful'] === 3 && $row['not_helpful'] === 2 && $row['csat'] === 60.0;
+        });
+});

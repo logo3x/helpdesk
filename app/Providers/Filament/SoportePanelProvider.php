@@ -22,6 +22,8 @@ use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -51,6 +53,7 @@ class SoportePanelProvider extends PanelProvider
             ->darkModeBrandLogo(asset('images/logo-confipetrol.png'))
             // Tema propio: compila las clases Tailwind de las vistas a medida.
             ->viteTheme('resources/css/filament/admin/theme.css')
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): View => view('filament.hooks.expand-active-group'))
             ->colors([
                 'primary' => Color::Sky,
             ])

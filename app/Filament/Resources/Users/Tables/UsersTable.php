@@ -14,7 +14,6 @@ use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Spatie\Permission\Models\Role;
 use STS\FilamentImpersonate\Actions\Impersonate;
 
 class UsersTable
@@ -46,6 +45,7 @@ class UsersTable
             TextColumn::make('roles.name')
                 ->label('Rol')
                 ->badge()
+                ->formatStateUsing(fn (string $state): string => User::ROLE_DESCRIPTIVE_LABELS[$state] ?? $state)
                 ->color(fn (string $state): string => match ($state) {
                     'super_admin' => 'danger',
                     'admin' => 'warning',
@@ -127,7 +127,7 @@ class UsersTable
                 SelectFilter::make('roles')
                     ->label('Rol')
                     ->relationship('roles', 'name')
-                    ->options(Role::pluck('name', 'name')),
+                    ->options(fn (): array => User::roleOptions()),
 
                 SelectFilter::make('department_id')
                     ->label('Departamento')

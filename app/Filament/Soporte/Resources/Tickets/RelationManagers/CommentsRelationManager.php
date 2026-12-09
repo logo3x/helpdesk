@@ -5,6 +5,7 @@ namespace App\Filament\Soporte\Resources\Tickets\RelationManagers;
 use App\Models\CannedResponse;
 use App\Models\Ticket;
 use App\Notifications\TicketCommentedNotification;
+use App\Services\MarkdownRenderer;
 use App\Services\TicketService;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -48,19 +49,7 @@ class CommentsRelationManager extends RelationManager
                 Select::make('_canned_response_id')
                     ->label('Respuesta predefinida')
                     ->helperText('Inserta una plantilla de respuesta rápida. Puedes editarla después.')
-                    ->options(function () {
-                        $user = auth()->user();
-                        $query = CannedResponse::query()->where('is_active', true);
-
-                        if ($user && ! $user->hasAnyRole(['super_admin', 'admin']) && $user->department_id) {
-                            $query->where(function ($q) use ($user) {
-                                $q->whereHas('category', fn ($sub) => $sub->where('department_id', $user->department_id))
-                                    ->orWhereNull('category_id');
-                            });
-                        }
-
-                        return $query->orderBy('sort_order')->pluck('title', 'id')->all();
-                    })
+                    ->options(fn (): array => CannedResponse::optionsFor(auth()->user()))
                     ->dehydrated(false)
                     ->live()
                     ->searchable()
@@ -70,7 +59,7 @@ class CommentsRelationManager extends RelationManager
                             return;
                         }
 
-                        $canned = CannedResponse::find($state);
+                        $canned = CannedResponse::query()->availableFor(auth()->user())->find($state);
                         if ($canned) {
                             $set('body', $canned->body);
                         }
@@ -106,7 +95,7 @@ class CommentsRelationManager extends RelationManager
                 TextColumn::make('body')
                     ->label('Comentario')
                     ->wrap()
-                    ->limit(140)
+                    ->formatStateUsing(fn (?string $state): string => MarkdownRenderer::plain($state, 140))
                     ->color(fn ($record) => $record->is_system_event ? 'gray' : null)
                     ->fontFamily(fn ($record) => $record->is_system_event ? 'mono' : null),
                 IconColumn::make('is_private')

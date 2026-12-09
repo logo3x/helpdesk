@@ -9,6 +9,7 @@ use App\Models\Ticket;
 use App\Services\SlaService;
 use Filament\Widgets\StatsOverviewWidget;
 use Filament\Widgets\StatsOverviewWidget\Stat;
+use Illuminate\Support\Collection;
 
 /**
  * Métricas operativas de tiempos sobre tickets resueltos en los últimos 30 días.
@@ -33,6 +34,12 @@ use Filament\Widgets\StatsOverviewWidget\Stat;
 class TicketResolutionMetricsWidget extends StatsOverviewWidget
 {
     use HasHelpLabels;
+
+    /**
+     * Se pinta junto con el Escritorio. En carga diferida quedaba como una
+     * tarjeta en blanco mientras el servidor atendía otras peticiones.
+     */
+    protected static bool $isLazy = false;
 
     protected ?string $heading = 'Tiempos de resolución (últimos 30 días)';
 
@@ -106,15 +113,24 @@ class TicketResolutionMetricsWidget extends StatsOverviewWidget
         return $query;
     }
 
-    protected function slaCompliance($tickets): ?int
+    /**
+     * % de tickets resueltos dentro del plazo. Mismo criterio que la tarjeta
+     * «Cumplimiento SLA» (SlaComplianceWidget) y el Reporte SLA: tickets con
+     * política SLA y la marca `resolution_breached`, que ya descuenta pausas y
+     * horario hábil. Antes comparaba resolved_at con resolution_due_at y daba
+     * otro número (p. ej. 100 % frente a 83 %) para los mismos tickets.
+     *
+     * @param  Collection<int, Ticket>  $tickets
+     */
+    protected function slaCompliance(Collection $tickets): ?int
     {
-        $withSla = $tickets->filter(fn (Ticket $t) => $t->resolution_due_at !== null);
+        $withSla = $tickets->filter(fn (Ticket $t) => $t->sla_config_id !== null);
 
         if ($withSla->isEmpty()) {
             return null;
         }
 
-        $met = $withSla->filter(fn (Ticket $t) => $t->resolved_at->lte($t->resolution_due_at))->count();
+        $met = $withSla->reject(fn (Ticket $t) => (bool) $t->resolution_breached)->count();
 
         return (int) round(($met / $withSla->count()) * 100);
     }

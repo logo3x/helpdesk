@@ -22,9 +22,9 @@ class KbArticleResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBookOpen;
 
-    protected static ?string $modelLabel = 'Artículo KB';
+    protected static ?string $modelLabel = 'artículo KB';
 
-    protected static ?string $pluralModelLabel = 'Base de Conocimiento';
+    protected static ?string $pluralModelLabel = 'Base de conocimiento';
 
     protected static ?string $recordTitleAttribute = 'title';
 

@@ -262,7 +262,8 @@
                         rows="3"
                         required
                     />
-                    <div class="mt-3 flex items-center justify-between gap-3">
+                    {{-- flex-wrap: en celular los dos botones no caben en una fila y "Enviar respuesta" se salía de la tarjeta. --}}
+                    <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
                         {{-- Botón: marcar como resuelto --}}
                         <div x-data="{ open: false }">
                             <flux:button
@@ -302,7 +303,7 @@
                             </div>
                         </div>
 
-                        <flux:button type="submit" variant="primary" icon="paper-airplane">
+                        <flux:button type="submit" variant="primary" icon="paper-airplane" class="max-sm:w-full">
                             Enviar respuesta
                         </flux:button>
                     </div>

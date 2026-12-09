@@ -26,3 +26,22 @@ it('usa wire:navigate.hover para precarga en los accesos rapidos', function () {
     expect($contents)->toContain('wire:navigate.hover');
     expect(substr_count($contents, 'wire:navigate.hover'))->toBeGreaterThanOrEqual(10);
 });
+
+it('muestra el saludo una sola vez', function () {
+    $user = User::factory()->create(['name' => 'Laura Martínez']);
+    $this->actingAs($user);
+
+    $html = Livewire::test(Dashboard::class)->html();
+
+    expect(substr_count($html, ', Laura'))->toBe(1)
+        ->and($html)->toContain('¿Prefieres que te atienda una persona?');
+});
+
+it('el menú de celular no usa un segundo flux:header e incluye el asistente', function () {
+    $layout = file_get_contents(resource_path('views/layouts/portal.blade.php'));
+
+    // Dos flux:header comparten [grid-area:header] y se montan uno sobre otro en celular.
+    expect(substr_count($layout, '<flux:header'))->toBe(1)
+        ->and($layout)->toContain('aria-label="Menú del portal"')
+        ->and(substr_count($layout, "route('portal.chatbot')"))->toBe(2);
+});

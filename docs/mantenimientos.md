@@ -23,21 +23,39 @@ Además se requiere que el depto del user tenga `can_access_inventory = true`.
 ## Ciclo de vida
 
 ```
-    Crear                Editar (agente)              Editar (cierre)
-      │                        │                             │
-      ▼                        ▼                             ▼
-  ┌────────┐   observations  ┌────────┐   status=cumplido  ┌────────┐
-  │Pendient│ ───────────────>│Pendient│ ─────────────────> │Cumplido│
-  └────────┘                 └────────┘                     └────┬───┘
-                                  │                              │
-                                  │ status=no_cumplido           │
-                                  │ + not_completed_reason       │
-                                  ▼                              ▼
-                            ┌─────────────┐             (observer dispara:
-                            │ NoCumplido  │              1. AssetHistory
-                            └─────────────┘              2. Asset.last_mtto
-                                                         3. Siguiente ciclo)
+    Crear              Editar (agente o técnico)            Aprobación
+      │                          │                              │
+      ▼                          ▼                              ▼
+  ┌──────────┐ status=cumplido ┌────────────┐  Aprobar     ┌──────────┐
+  │Pendiente │ ──────────────> │Por aprobar │ ───────────> │ Cumplido │
+  └──────────┘ + evidencia     └────────────┘              └────┬─────┘
+     ▲   │                            │                         │
+     │   │ status=no_cumplido         │ Devolver (con motivo)   │
+     │   │ + not_completed_reason     │                         ▼
+     │   ▼                            │                  (observer dispara:
+  ┌───────────┐                       │                   1. AssetHistory
+  │NoCumplido │      Pendiente  <─────┘                   2. Asset.last_mtto
+  └───────────┘                                           3. Siguiente ciclo)
 ```
+
+### Paso «Por aprobar»
+
+Cuando un **agente_soporte** o un **tecnico_campo** marca un mantenimiento
+como **cumplido**, no se cierra de inmediato (`MaintenanceApprovalService::submit()`):
+
+1. Debe adjuntar la **evidencia del mantenimiento** (obligatoria para
+   cumplido: PDF o imagen, hasta 5 archivos de 10 MB).
+2. Queda en estado **por_aprobar** y se avisa a los aprobadores del
+   departamento (supervisor_soporte, admin o super_admin).
+3. El aprobador lo revisa desde **Pendientes del equipo** o desde el
+   propio mantenimiento:
+   - **Aprobar** → pasa a **cumplido** con la fecha de la entrega y
+     recién ahí el observer genera el siguiente ciclo.
+   - **Devolver** → vuelve a **pendiente** con el motivo (mínimo 5
+     caracteres) y se notifica al agente.
+
+Nadie aprueba su propio trabajo. Si quien marca cumplido es supervisor,
+admin o super_admin, el mantenimiento se cierra directamente.
 
 Al cerrar un ciclo (cumplido o no_cumplido) el observer:
 
@@ -51,14 +69,14 @@ Al cerrar un ciclo (cumplido o no_cumplido) el observer:
 
 ## Programación individual
 
-Cuando querés programar mtto a un activo específico:
+Cuando quieres programar mtto a un activo específico:
 
 1. **Desde /soporte/scheduled-maintenances → Crear** →
    elegir "📄 Un solo activo".
 2. **Desde /soporte/assets → menú ⋮ de una fila → "Programar
    mantenimiento"** — abre el form con el activo precargado.
 
-El Select de activo tiene **búsqueda rica**: buscás por TAG, hostname,
+El Select de activo tiene **búsqueda rica**: buscas por TAG, hostname,
 serial, código SAP, nombre del custodio, cédula, gerencia, campo o zona.
 Cada opción muestra 2 líneas: `TAG · TIPO · Hostname · Serial` /
 `Custodio (CC) · Proyecto · Gerencia · Campo · Zona`.
@@ -68,17 +86,17 @@ Cada opción muestra 2 líneas: `TAG · TIPO · Hostname · Serial` /
 Para jornadas de mtto en zona/gerencia/proyecto:
 
 1. Crear → elegir **"📦 Varios activos (programación masiva)"**.
-2. Aplicá los filtros que necesites (todos opcionales):
+2. Aplica los filtros que necesites (todos opcionales):
    Tipo, Gerencia, Campo, Zona, Proyecto, Departamento.
 3. **Encima del select "Activos"** aparece un contador:
    *"Hay N activos que matchean los filtros actuales"*.
-4. Hacé click en el select "Activos" → aparecen los que matchean.
-   Podés escribir para filtrar más (TAG, cédula, etc.).
-5. Seleccioná varios (multi-select). El contador cambia a
+4. Haz clic en el select "Activos" → aparecen los que matchean.
+   Puedes escribir para filtrar más (TAG, cédula, etc.).
+5. Selecciona varios (multi-select). El contador cambia a
    *"Vas a crear X mantenimientos"*.
-6. Completá **Programación**: agente, fecha, frecuencia (los tres
+6. Completa **Programación**: agente, fecha, frecuencia (los tres
    son iguales para todos los del lote).
-7. Click **Crear**.
+7. Haz clic en **Crear**.
 
 **Comportamiento al guardar:**
 - Se crea 1 registro `ScheduledMaintenance` por activo (N registros).
@@ -95,7 +113,7 @@ Para jornadas de mtto en zona/gerencia/proyecto:
 - Env var configurable: `MAINTENANCE_ALERT_DAYS_BEFORE=30`.
 
 **Backfill tras deploy inicial:** para no esperar al cron del día
-siguiente, corré manualmente:
+siguiente, corre manualmente:
 
 ```bash
 php artisan maintenances:backfill-notifications

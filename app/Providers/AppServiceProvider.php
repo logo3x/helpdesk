@@ -7,6 +7,7 @@ use App\Notifications\Channels\FailSafeMailChannel;
 use App\Services\DemoLlmService;
 use App\Services\LlmService;
 use Carbon\CarbonImmutable;
+use Filament\Resources\Resource;
 use Illuminate\Notifications\Channels\MailChannel;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -46,6 +47,10 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        // Filament pone En Mayúsculas Cada Palabra de los nombres de recurso
+        // (estilo inglés: «Base De Conocimiento»). En español va solo la primera.
+        Resource::titleCaseModelLabel(false);
 
         Mail::extend('graph', fn (array $config) => new MicrosoftGraphTransport(
             tenantId: (string) $config['tenant_id'],

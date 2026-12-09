@@ -70,7 +70,7 @@
 
             @if ($userVote !== null)
                 <flux:text size="sm" class="mt-3 text-zinc-500">
-                    Gracias por tu feedback. Puedes cambiar tu voto en cualquier momento.
+                    Gracias por tu opinión. Puedes cambiar tu voto en cualquier momento.
                 </flux:text>
             @endif
 

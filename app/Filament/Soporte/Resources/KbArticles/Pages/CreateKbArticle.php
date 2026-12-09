@@ -100,8 +100,17 @@ class CreateKbArticle extends CreateRecord
         return $record;
     }
 
+    /**
+     * Tras crear, abre el artículo para que el agente vea de inmediato
+     * «Solicitar publicación» (antes volvía al listado y había que abrirlo
+     * otra vez). Si no puede editarlo, vuelve al listado.
+     */
     protected function getRedirectUrl(): string
     {
-        return $this->getResource()::getUrl('index');
+        $resource = $this->getResource();
+
+        return $resource::canEdit($this->getRecord())
+            ? $resource::getUrl('edit', ['record' => $this->getRecord()])
+            : $resource::getUrl('index');
     }
 }

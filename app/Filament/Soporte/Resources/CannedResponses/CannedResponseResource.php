@@ -21,7 +21,7 @@ class CannedResponseResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChatBubbleBottomCenterText;
 
-    protected static ?string $modelLabel = 'Respuesta predefinida';
+    protected static ?string $modelLabel = 'respuesta predefinida';
 
     protected static ?string $pluralModelLabel = 'Respuestas predefinidas';
 
@@ -67,11 +67,16 @@ class CannedResponseResource extends Resource
 
         $user = auth()->user();
 
-        if ($user && ! $user->hasAnyRole(['super_admin', 'admin']) && $user->department_id) {
-            $query->where(function ($q) use ($user) {
-                $q->whereHas('category', fn ($sub) => $sub->where('department_id', $user->department_id))
-                    ->orWhereNull('category_id');
-            });
+        if ($user && ! $user->hasAnyRole(['super_admin', 'admin'])) {
+            // Las no compartidas solo las ve quien las creó.
+            $query->where(fn ($q) => $q->where('is_shared', true)->orWhere('created_by_id', $user->id));
+
+            if ($user->department_id) {
+                $query->where(function ($q) use ($user) {
+                    $q->whereHas('category', fn ($sub) => $sub->where('department_id', $user->department_id))
+                        ->orWhereNull('category_id');
+                });
+            }
         }
 
         return $query;

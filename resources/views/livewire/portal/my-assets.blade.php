@@ -24,7 +24,7 @@
         <div>
             <flux:heading size="xl">Mis activos</flux:heading>
             <flux:text size="sm" class="mt-0.5 text-zinc-400">
-                Equipos bajo tu custodia. Reporta daños o extravíos al equipo de IT.
+                Equipos bajo tu custodia. Reporta daños o extravíos al equipo de TI.
             </flux:text>
         </div>
         {{-- Contador visible --}}
@@ -165,14 +165,15 @@
                                 </span>
                             @endif
 
-                            {{-- Acción principal --}}
-                            @if (! $isAccepted)
+                            {{-- Acción principal. Si hay un acta pendiente, la única acción es
+                                 «Confirmar recepción» (franja inferior), que también acepta el activo. --}}
+                            @if (! $isAccepted && $asset->handovers->isEmpty())
                                 <flux:button wire:click="acceptAsset({{ $asset->id }})"
                                              wire:loading.attr="disabled"
                                              size="xs" variant="filled" icon="check">
                                     Aceptar activo
                                 </flux:button>
-                            @else
+                            @elseif ($isAccepted)
                                 <div class="flex flex-col items-end gap-1">
                                     <span class="flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
                                         <flux:icon name="check-circle" class="size-3.5" />
@@ -214,7 +215,7 @@
                     <flux:icon name="cpu-chip" class="size-5 text-zinc-400" />
                 </div>
                 <p class="text-sm font-medium text-zinc-500 dark:text-zinc-400">Sin activos asignados</p>
-                <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">Contacta al equipo de IT si crees que hay un error.</p>
+                <p class="mt-1 text-xs text-zinc-400 dark:text-zinc-500">Contacta al equipo de TI si crees que hay un error.</p>
             </div>
         @endforelse
     </div>

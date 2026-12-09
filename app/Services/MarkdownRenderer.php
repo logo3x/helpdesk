@@ -20,4 +20,15 @@ class MarkdownRenderer
             'allow_unsafe_links' => false,
         ])->toHtmlString();
     }
+
+    /**
+     * Texto plano sin marcas de Markdown (sin **, `, #…), para líneas
+     * compactas como los eventos del sistema en la conversación.
+     */
+    public static function plain(?string $text, ?int $limit = null): string
+    {
+        $plain = trim(preg_replace('/\s+/u', ' ', html_entity_decode(strip_tags((string) self::safe($text)), ENT_QUOTES | ENT_HTML5)));
+
+        return $limit ? (string) str($plain)->limit($limit) : $plain;
+    }
 }

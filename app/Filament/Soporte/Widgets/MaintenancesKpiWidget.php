@@ -15,6 +15,12 @@ use Filament\Widgets\Widget;
  */
 class MaintenancesKpiWidget extends Widget
 {
+    /**
+     * Se pinta junto con el Escritorio. En carga diferida quedaba como una
+     * tarjeta en blanco mientras el servidor atendía otras peticiones.
+     */
+    protected static bool $isLazy = false;
+
     protected string $view = 'filament.soporte.widgets.maintenances-kpi';
 
     protected int|string|array $columnSpan = 'full';

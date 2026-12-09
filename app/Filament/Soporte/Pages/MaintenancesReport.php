@@ -17,7 +17,7 @@ use Livewire\Attributes\Url;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Informe de Mantenimientos Programados.
+ * Informe de mantenimientos programados.
  *
  * Muestra KPIs, gráficos y drill-down de los mantenimientos en una
  * ventana configurable (30/90/180/365 días). Los datos respetan el
@@ -37,7 +37,7 @@ class MaintenancesReport extends Page
 
     protected static ?string $navigationLabel = 'Informe mantenimientos';
 
-    protected static ?string $title = 'Informe de Mantenimientos Programados';
+    protected static ?string $title = 'Informe de mantenimientos programados';
 
     protected static ?int $navigationSort = 46;
 

@@ -24,7 +24,7 @@ class ProjectResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedRectangleStack;
 
-    protected static ?string $modelLabel = 'Proyecto';
+    protected static ?string $modelLabel = 'proyecto';
 
     protected static ?string $pluralModelLabel = 'Proyectos / Contratos';
 

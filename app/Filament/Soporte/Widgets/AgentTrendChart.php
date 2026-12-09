@@ -5,8 +5,8 @@ namespace App\Filament\Soporte\Widgets;
 use App\Enums\TicketStatus;
 use App\Models\Ticket;
 use App\Models\User;
-use Filament\Widgets\ChartWidget;
 use Carbon\CarbonInterface;
+use Filament\Widgets\ChartWidget;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -19,6 +19,12 @@ use Illuminate\Support\Facades\DB;
  */
 class AgentTrendChart extends ChartWidget
 {
+    /**
+     * Se pinta junto con el Escritorio. En carga diferida quedaba como una
+     * tarjeta en blanco mientras el servidor atendía otras peticiones.
+     */
+    protected static bool $isLazy = false;
+
     protected ?string $heading = 'Tendencia semanal — tickets resueltos por agente (top 5)';
 
     protected ?string $description = 'Últimas 8 semanas. Cada línea es un agente. Compara ritmo entre agentes.';

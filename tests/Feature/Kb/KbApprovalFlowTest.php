@@ -1,5 +1,7 @@
 <?php
 
+use App\Filament\Soporte\Resources\KbArticles\KbArticleResource;
+use App\Filament\Soporte\Resources\KbArticles\Pages\CreateKbArticle;
 use App\Filament\Soporte\Resources\KbArticles\Pages\EditKbArticle;
 use App\Models\Department;
 use App\Models\KbArticle;
@@ -144,4 +146,26 @@ it('scopePendingReview filtra solo borradores marcados para revisión', function
     $ids = KbArticle::query()->pendingReview()->pluck('id')->all();
     expect($ids)->toContain($pending->id);
     expect($ids)->not->toContain($justDraft->id);
+});
+
+it('al crear un borrador abre el artículo para que el agente vea «Solicitar publicación»', function () {
+    $this->deptTi->update(['is_active' => true]);
+
+    Livewire::actingAs($this->agente)
+        ->test(CreateKbArticle::class)
+        ->fillForm([
+            'title' => 'Cómo conectar la VPN',
+            'slug' => 'como-conectar-la-vpn',
+            'department_id' => $this->deptTi->id,
+            'body' => 'Abre el cliente de VPN e inicia sesión con tu usuario.',
+        ])
+        ->call('create')
+        ->assertHasNoFormErrors()
+        ->assertRedirect(KbArticleResource::getUrl('edit', ['record' => KbArticle::where('slug', 'como-conectar-la-vpn')->firstOrFail()]));
+});
+
+it('el aviso de borrador no muestra la etiqueta interna «Draft info»', function () {
+    Livewire::actingAs($this->agente)
+        ->test(CreateKbArticle::class)
+        ->assertDontSee('Draft info');
 });

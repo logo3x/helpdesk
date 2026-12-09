@@ -20,7 +20,7 @@ class CategoryResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTag;
 
-    protected static ?string $modelLabel = 'Categoría';
+    protected static ?string $modelLabel = 'categoría';
 
     protected static ?string $pluralModelLabel = 'Categorías';
 

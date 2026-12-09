@@ -244,16 +244,18 @@ class ChatbotMetrics extends Page
     {
         return $this->assistantQuery($since)
             ->select('source_kind', DB::raw('COUNT(*) as total'))
-            ->selectRaw('SUM(CASE WHEN helpful = 1 THEN 1 ELSE 0 END) as helpful')
-            ->selectRaw('SUM(CASE WHEN helpful = 0 THEN 1 ELSE 0 END) as not_helpful')
+            // Alias distintos a la columna: ChatMessage castea `helpful` a booleano
+            // y un alias `helpful` convertía el conteo (p. ej. 13) en true → 1.
+            ->selectRaw('SUM(CASE WHEN helpful = 1 THEN 1 ELSE 0 END) as helpful_count')
+            ->selectRaw('SUM(CASE WHEN helpful = 0 THEN 1 ELSE 0 END) as not_helpful_count')
             ->groupBy('source_kind')
             ->orderByDesc('total')
             ->get()
             ->map(fn ($row) => [
                 'source_kind' => $row->source_kind,
                 'total' => (int) $row->total,
-                'helpful' => (int) $row->helpful,
-                'not_helpful' => (int) $row->not_helpful,
+                'helpful' => (int) $row->helpful_count,
+                'not_helpful' => (int) $row->not_helpful_count,
             ])
             ->all();
     }
@@ -269,23 +271,25 @@ class ChatbotMetrics extends Page
             ->whereNotNull('kb_article_id')
             ->whereNotNull('helpful')
             ->select('kb_article_id', DB::raw('COUNT(*) as total'))
-            ->selectRaw('SUM(CASE WHEN helpful = 1 THEN 1 ELSE 0 END) as helpful')
-            ->selectRaw('SUM(CASE WHEN helpful = 0 THEN 1 ELSE 0 END) as not_helpful')
+            // Alias distintos a la columna: ChatMessage castea `helpful` a booleano
+            // y un alias `helpful` convertía el conteo (p. ej. 13) en true → 1.
+            ->selectRaw('SUM(CASE WHEN helpful = 1 THEN 1 ELSE 0 END) as helpful_count')
+            ->selectRaw('SUM(CASE WHEN helpful = 0 THEN 1 ELSE 0 END) as not_helpful_count')
             ->groupBy('kb_article_id')
-            ->orderByDesc('not_helpful')
+            ->orderByDesc('not_helpful_count')
             ->limit(10)
             ->get()
             ->map(function ($row) {
                 $article = KbArticle::query()->find($row->kb_article_id, ['id', 'title']);
                 $total = (int) $row->total;
-                $helpful = (int) $row->helpful;
+                $helpful = (int) $row->helpful_count;
 
                 return [
                     'article_id' => (int) $row->kb_article_id,
                     'title' => $article?->title,
                     'total' => $total,
                     'helpful' => $helpful,
-                    'not_helpful' => (int) $row->not_helpful,
+                    'not_helpful' => (int) $row->not_helpful_count,
                     'csat' => $total > 0 ? round(($helpful / $total) * 100, 1) : null,
                 ];
             })

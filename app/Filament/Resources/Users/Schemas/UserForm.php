@@ -11,7 +11,6 @@ use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Illuminate\Support\Facades\Hash;
-use Spatie\Permission\Models\Role;
 
 class UserForm
 {
@@ -49,7 +48,7 @@ class UserForm
                     ->schema([
                         Select::make('roles')
                             ->label('Rol')
-                            ->options(Role::pluck('name', 'name'))
+                            ->options(fn (): array => User::roleOptions())
                             ->required()
                             ->live()
                             // dehydrated:false porque NO queremos que Filament
@@ -70,7 +69,7 @@ class UserForm
                             ->preload()
                             ->required(fn (Get $get) => in_array($get('roles'), ['supervisor_soporte', 'agente_soporte', 'tecnico_campo']))
                             ->visible(fn (Get $get) => in_array($get('roles'), ['supervisor_soporte', 'agente_soporte', 'tecnico_campo', 'usuario_final', 'editor_kb']))
-                            ->helperText('Obligatorio para agentes y supervisores: define qué tickets pueden ver.'),
+                            ->helperText('Obligatorio para agentes, supervisores y técnicos de campo: define qué tickets pueden ver.'),
                     ])
                     ->columns(2),
 

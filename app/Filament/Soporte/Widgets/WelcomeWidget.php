@@ -23,6 +23,12 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class WelcomeWidget extends Widget
 {
+    /**
+     * Se pinta junto con el Escritorio. En carga diferida quedaba como una
+     * tarjeta en blanco mientras el servidor atendía otras peticiones.
+     */
+    protected static bool $isLazy = false;
+
     protected string $view = 'filament.soporte.widgets.welcome-widget';
 
     protected static ?int $sort = -10;

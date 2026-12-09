@@ -2,6 +2,7 @@
 
 use App\Filament\Soporte\Widgets\TicketResolutionMetricsWidget;
 use App\Models\Department;
+use App\Models\SlaConfig;
 use App\Models\Ticket;
 use App\Models\User;
 use Livewire\Livewire;
@@ -51,15 +52,26 @@ it('calcula % de cumplimiento de SLA correctamente', function () {
     $user->assignRole('super_admin');
     $this->actingAs($user);
 
-    // 3 tickets resueltos a tiempo, 1 fuera de tiempo → 75%.
+    // Mismo criterio que SlaComplianceWidget: tickets con SLA, sin incumplimiento
+    // de resolución. 3 a tiempo + 1 incumplido → 75%. El ticket sin SLA no cuenta.
+    $sla = SlaConfig::factory()->create();
     Ticket::factory()->count(3)->create([
+        'sla_config_id' => $sla->id,
         'resolved_at' => now()->subHours(2),
         'resolution_due_at' => now()->subHour(),
+        'resolution_breached' => false,
         'status' => 'resuelto',
     ]);
     Ticket::factory()->create([
+        'sla_config_id' => $sla->id,
         'resolved_at' => now()->subHour(),
         'resolution_due_at' => now()->subHours(2),
+        'resolution_breached' => true,
+        'status' => 'resuelto',
+    ]);
+    Ticket::factory()->create([
+        'sla_config_id' => null,
+        'resolved_at' => now()->subHour(),
         'status' => 'resuelto',
     ]);
 

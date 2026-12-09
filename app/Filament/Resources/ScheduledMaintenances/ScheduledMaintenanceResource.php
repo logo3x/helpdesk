@@ -29,7 +29,7 @@ class ScheduledMaintenanceResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedWrenchScrewdriver;
 
-    protected static ?string $modelLabel = 'Mantenimiento';
+    protected static ?string $modelLabel = 'mantenimiento';
 
     protected static ?string $pluralModelLabel = 'Mantenimientos programados';
 

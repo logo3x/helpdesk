@@ -19,7 +19,7 @@ class SatisfactionSurveyResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedChartBar;
 
-    protected static ?string $modelLabel = 'Encuesta';
+    protected static ?string $modelLabel = 'encuesta';
 
     protected static ?string $pluralModelLabel = 'Encuestas de satisfacción';
 

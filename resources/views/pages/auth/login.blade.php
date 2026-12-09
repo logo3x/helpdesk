@@ -72,7 +72,7 @@
                 class="w-full"
                 icon="building-office-2"
             >
-                Cuenta corporativa Azure AD
+                Entrar con tu cuenta Microsoft de Confipetrol
             </flux:button>
         @endif
 

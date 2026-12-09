@@ -33,7 +33,7 @@ class TaskResource extends Resource
 
     protected static ?string $recordTitleAttribute = 'title';
 
-    protected static ?string $modelLabel = 'Tarea';
+    protected static ?string $modelLabel = 'tarea';
 
     protected static ?string $pluralModelLabel = 'Tareas';
 

@@ -28,7 +28,7 @@ class UserResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedUserPlus;
 
-    protected static ?string $modelLabel = 'Usuario';
+    protected static ?string $modelLabel = 'usuario';
 
     protected static ?string $pluralModelLabel = 'Usuarios del departamento';
 

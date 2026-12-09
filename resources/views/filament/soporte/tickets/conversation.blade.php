@@ -38,7 +38,7 @@
                 <div class="h-px flex-1 bg-gray-950/15 dark:bg-white/15"></div>
                 <span class="text-center">
                     <strong>{{ $eventLabels[$comment->event_type] ?? 'Evento' }}</strong>
-                    · {{ \Illuminate\Support\Str::limit(strip_tags($comment->body), 140) }}
+                    · {{ \App\Services\MarkdownRenderer::plain($comment->body, 140) }}
                     · {{ $comment->created_at->format('d/m/Y H:i') }}
                 </span>
                 <div class="h-px flex-1 bg-gray-950/15 dark:bg-white/15"></div>

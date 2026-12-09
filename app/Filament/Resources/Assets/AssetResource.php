@@ -23,7 +23,7 @@ class AssetResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedComputerDesktop;
 
-    protected static ?string $modelLabel = 'Activo';
+    protected static ?string $modelLabel = 'activo';
 
     protected static ?string $pluralModelLabel = 'Inventario';
 

@@ -19,7 +19,7 @@ class ChatSessionResource extends Resource
 
     protected static ?string $navigationLabel = 'Conversaciones chatbot';
 
-    protected static ?string $modelLabel = 'Conversación';
+    protected static ?string $modelLabel = 'conversación';
 
     protected static ?string $pluralModelLabel = 'Conversaciones';
 

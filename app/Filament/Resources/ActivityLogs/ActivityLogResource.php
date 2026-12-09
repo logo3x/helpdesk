@@ -26,7 +26,7 @@ class ActivityLogResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedFingerPrint;
 
-    protected static ?string $modelLabel = 'Registro de actividad';
+    protected static ?string $modelLabel = 'registro de actividad';
 
     protected static ?string $pluralModelLabel = 'Bitácora de actividad';
 

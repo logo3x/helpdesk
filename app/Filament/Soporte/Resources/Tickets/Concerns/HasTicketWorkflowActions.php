@@ -58,7 +58,7 @@ trait HasTicketWorkflowActions
                         ->dehydrated(false)
                         ->placeholder('— Sin respuesta predefinida —')
                         ->afterStateUpdated(function ($state, Set $set): void {
-                            if ($state && ($canned = CannedResponse::find($state))) {
+                            if ($state && ($canned = CannedResponse::query()->availableFor(auth()->user())->find($state))) {
                                 $set('body', $canned->body);
                             }
                         }),
@@ -139,22 +139,7 @@ trait HasTicketWorkflowActions
                     Select::make('canned_response_id')
                         ->label('Respuesta predefinida')
                         ->helperText('Opcional. Inserta una plantilla y luego edítala si quieres.')
-                        ->options(function () {
-                            $user = auth()->user();
-                            $query = CannedResponse::query()->where('is_active', true);
-
-                            // Mismo scope que CommentsRelationManager:
-                            // por categoría del ticket → del depto del
-                            // usuario → globales (sin categoría).
-                            if ($user && ! $user->hasAnyRole(['super_admin', 'admin']) && $user->department_id) {
-                                $query->where(function ($q) use ($user) {
-                                    $q->whereHas('category', fn ($sub) => $sub->where('department_id', $user->department_id))
-                                        ->orWhereNull('category_id');
-                                });
-                            }
-
-                            return $query->orderBy('sort_order')->pluck('title', 'id')->all();
-                        })
+                        ->options(fn (): array => self::cannedResponseOptions())
                         ->searchable()
                         ->live()
                         ->dehydrated(false)
@@ -164,7 +149,7 @@ trait HasTicketWorkflowActions
                                 return;
                             }
 
-                            $canned = CannedResponse::find($state);
+                            $canned = CannedResponse::query()->availableFor(auth()->user())->find($state);
                             if ($canned) {
                                 $set('body', $canned->body);
                             }
@@ -504,22 +489,13 @@ trait HasTicketWorkflowActions
     }
 
     /**
-     * Respuestas predefinidas activas: por categoría del depto del
-     * usuario o globales (admin ve todas).
+     * Respuestas predefinidas que el usuario puede usar: compartidas o
+     * propias, de su departamento o globales (ver CannedResponse::availableFor).
      *
      * @return array<int, string>
      */
     protected static function cannedResponseOptions(): array
     {
-        $user = auth()->user();
-        $query = CannedResponse::query()->where('is_active', true);
-
-        if ($user && ! $user->hasAnyRole(['super_admin', 'admin']) && $user->department_id) {
-            $query->where(fn ($q) => $q
-                ->whereHas('category', fn ($sub) => $sub->where('department_id', $user->department_id))
-                ->orWhereNull('category_id'));
-        }
-
-        return $query->orderBy('sort_order')->pluck('title', 'id')->all();
+        return CannedResponse::optionsFor(auth()->user());
     }
 }

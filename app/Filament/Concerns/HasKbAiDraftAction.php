@@ -21,7 +21,7 @@ trait HasKbAiDraftAction
     protected function draftKbWithAiAction(): Action
     {
         return Action::make('draftWithAi')
-            ->label('✨ Redactar con IA')
+            ->label('Redactar con IA')
             ->icon('heroicon-o-sparkles')
             ->color('info')
             ->visible(fn (): bool => (bool) config('services.llm.kb_drafting_enabled'))

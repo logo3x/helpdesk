@@ -21,6 +21,7 @@ use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'email', 'password', 'azure_id', 'avatar_url', 'department_id', 'last_login_at', 'last_login_ip', 'identification', 'position', 'phone', 'asl_accepted_at', 'management_area', 'field', 'location_zone', 'is_azure_pending', 'azure_first_login_at', 'password_must_change', 'email_verified_at'])]
@@ -176,6 +177,34 @@ class User extends Authenticatable implements FilamentUser, HasName
         return filled($this->identification)
             ? "{$this->name} · CC {$this->identification} · {$this->email}"
             : "{$this->name} · {$this->email}";
+    }
+
+    /**
+     * Nombres descriptivos de los roles para selectores y tablas de
+     * administración (los nombres de Spatie son internos, en snake_case).
+     *
+     * @var array<string, string>
+     */
+    public const ROLE_DESCRIPTIVE_LABELS = [
+        'super_admin' => 'Superadministrador',
+        'admin' => 'Administrador',
+        'supervisor_soporte' => 'Supervisor de soporte',
+        'agente_soporte' => 'Agente de soporte',
+        'tecnico_campo' => 'Técnico de campo',
+        'editor_kb' => 'Editor de la base de conocimiento',
+        'usuario_final' => 'Usuario final (empleado)',
+    ];
+
+    /**
+     * Opciones [nombre interno => nombre descriptivo] de los roles existentes.
+     *
+     * @return array<string, string>
+     */
+    public static function roleOptions(): array
+    {
+        return Role::query()->orderBy('id')->pluck('name')
+            ->mapWithKeys(fn (string $name): array => [$name => self::ROLE_DESCRIPTIVE_LABELS[$name] ?? Str::of($name)->replace('_', ' ')->ucfirst()->toString()])
+            ->all();
     }
 
     /**

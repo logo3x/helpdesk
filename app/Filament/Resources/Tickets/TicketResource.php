@@ -33,7 +33,7 @@ class TicketResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedTicket;
 
-    protected static ?string $modelLabel = 'Ticket';
+    protected static ?string $modelLabel = 'ticket';
 
     protected static ?string $pluralModelLabel = 'Tickets (todos)';
 

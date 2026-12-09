@@ -25,6 +25,12 @@ class SlaComplianceWidget extends StatsOverviewWidget
 {
     use HasHelpLabels;
 
+    /**
+     * Se pinta junto con el Escritorio. En carga diferida quedaba como una
+     * tarjeta en blanco mientras el servidor atendía otras peticiones.
+     */
+    protected static bool $isLazy = false;
+
     protected ?string $pollingInterval = '60s';
 
     protected int|string|array $columnSpan = 'full';

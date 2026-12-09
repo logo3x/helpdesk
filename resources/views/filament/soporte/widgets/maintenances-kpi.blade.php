@@ -1,5 +1,5 @@
 {{-- KPIs compactos del módulo Mantenimientos Programados.
-     Cards muy pequeñas (padding 8px, altura ~54px), 6 en una fila.
+     Cards muy pequeñas (padding 8px, altura ~54px): 7 en una fila desde 1536 px, 4 en pantallas de portátil.
      Los datos se resuelven en cada render llamando $this->getKpis()
      directamente — evita el problema de re-hidratación de Livewire. --}}
 <x-filament-widgets::widget>
@@ -8,7 +8,9 @@
     <style>
         .mk-grid { display:grid; gap:0.5rem; grid-template-columns:repeat(2, minmax(0,1fr)); }
         @media (min-width:768px) { .mk-grid { grid-template-columns:repeat(3, minmax(0,1fr)); } }
-        @media (min-width:1200px) { .mk-grid { grid-template-columns:repeat(7, minmax(0,1fr)); } }
+        /* Con la barra lateral, a 1280 px el contenido mide ~940 px: 7 columnas cortaban las etiquetas. */
+        @media (min-width:1024px) { .mk-grid { grid-template-columns:repeat(4, minmax(0,1fr)); } }
+        @media (min-width:1536px) { .mk-grid { grid-template-columns:repeat(7, minmax(0,1fr)); } }
 
         .mk-card {
             display:flex; align-items:center; gap:0.5rem;
@@ -51,7 +53,7 @@
                 <div class="mk-body">
                     <div class="mk-value">—</div>
                     <div class="mk-label">Sin permisos</div>
-                    <div class="mk-hint">Contacte al admin</div>
+                    <div class="mk-hint">Contacta al administrador</div>
                 </div>
             </div>
         @else

@@ -27,7 +27,7 @@ class SlaConfigResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedClock;
 
-    protected static ?string $modelLabel = 'Política SLA';
+    protected static ?string $modelLabel = 'política SLA';
 
     protected static ?string $pluralModelLabel = 'Políticas SLA';
 

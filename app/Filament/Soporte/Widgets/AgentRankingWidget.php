@@ -37,6 +37,12 @@ class AgentRankingWidget extends BaseWidget
 {
     use HasHelpLabels;
 
+    /**
+     * Se pinta junto con el Escritorio. En carga diferida quedaba como una
+     * tarjeta en blanco mientras el servidor atendía otras peticiones.
+     */
+    protected static bool $isLazy = false;
+
     protected int|string|array $columnSpan = 'full';
 
     protected static ?int $sort = 99;

@@ -20,7 +20,7 @@ class DepartmentResource extends Resource
 
     protected static string|BackedEnum|null $navigationIcon = Heroicon::OutlinedBuildingOffice2;
 
-    protected static ?string $modelLabel = 'Departamento';
+    protected static ?string $modelLabel = 'departamento';
 
     protected static ?string $pluralModelLabel = 'Departamentos';
 

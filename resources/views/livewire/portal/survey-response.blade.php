@@ -59,8 +59,9 @@
 
                 <div class="border-t border-zinc-100 dark:border-zinc-800 px-6 pb-6 pt-5 space-y-4">
                     {{-- Comentario --}}
-                    <div>
-                        <flux:label class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                    {{-- flux:field da el espacio entre etiqueta y cuadro (antes la etiqueta se montaba en celular). --}}
+                    <flux:field>
+                        <flux:label>
                             ¿Quieres compartir algo que nos permita mejorar? <span class="font-normal text-zinc-400">(opcional)</span>
                         </flux:label>
                         <flux:textarea
@@ -69,7 +70,7 @@
                             placeholder="Tu comentario es muy valioso para nosotros..."
                             class="resize-none"
                         />
-                    </div>
+                    </flux:field>
 
                     <flux:button
                         wire:click="submit"

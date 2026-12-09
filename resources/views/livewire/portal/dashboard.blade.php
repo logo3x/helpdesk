@@ -70,19 +70,10 @@
                     <span class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-zinc-900"></span>
                 </div>
                 <div>
-                    <flux:heading size="xl">
-                        @php
-                            $hour = now()->hour;
-                            $greeting = match (true) {
-                                $hour < 12 => 'Buenos días',
-                                $hour < 19 => 'Buenas tardes',
-                                default => 'Buenas noches',
-                            };
-                        @endphp
-                        {{ $greeting }}, {{ explode(' ', (string) $user?->name)[0] ?? '' }}
-                    </flux:heading>
+                    {{-- El saludo ya está en la tarjeta del asistente: aquí no se repite. --}}
+                    <flux:heading size="xl">¿Prefieres que te atienda una persona?</flux:heading>
                     <flux:text class="mt-0.5 text-zinc-500">
-                        Bienvenido al Helpdesk Confipetrol. ¿En qué te ayudamos hoy?
+                        Crea un ticket y un agente de soporte te atenderá.
                     </flux:text>
                 </div>
             </div>

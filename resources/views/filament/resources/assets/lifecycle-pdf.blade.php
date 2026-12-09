@@ -101,6 +101,18 @@
         /* Footer */
         .footer { margin-top: 32px; padding-top: 16px; border-top: 1px solid #e2e8f0; display: flex; justify-content: space-between; font-size: 10px; color: #94a3b8; }
 
+        /* Celular: las tarjetas y rejillas pasan a dos o una columna para no salirse por la derecha. */
+        @media (max-width: 640px) {
+            .page { padding: 20px 16px; }
+            .header-top { flex-wrap: wrap; gap: 12px; }
+            .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .specs-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .event-meta { grid-template-columns: 1fr; }
+            .action-bar { flex-wrap: wrap; }
+            .footer { flex-direction: column; gap: 4px; }
+            .card, .spec-item { min-width: 0; overflow-wrap: anywhere; }
+        }
+
         @media print {
             body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
             .no-print { display: none !important; }
@@ -185,7 +197,7 @@
                 @if ($record->cpu_model)
                     <div class="spec-item">
                         <div class="spec-label">Procesador</div>
-                        <div class="spec-value">{{ $record->cpu_model }} ({{ $record->cpu_cores }} núcleos)</div>
+                        <div class="spec-value">{{ $record->cpu_model }}@if ($record->cpu_cores) ({{ $record->cpu_cores }} núcleos)@endif</div>
                     </div>
                 @endif
                 @if ($record->ram_mb)

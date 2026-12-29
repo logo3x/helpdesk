@@ -20,6 +20,7 @@ new #[Layout('layouts.portal')] #[Title('Profile settings')] class extends Compo
     public string $management_area = '';
     public string $field = '';
     public string $location_zone = '';
+    public ?int $project_id = null;
 
     public function mount(): void
     {
@@ -32,6 +33,7 @@ new #[Layout('layouts.portal')] #[Title('Profile settings')] class extends Compo
         $this->management_area = $user->management_area ?? '';
         $this->field = $user->field ?? '';
         $this->location_zone = $user->location_zone ?? '';
+        $this->project_id = $user->project_id;
     }
 
     /**
@@ -168,6 +170,11 @@ new #[Layout('layouts.portal')] #[Title('Profile settings')] class extends Compo
                         $fieldOptions = [$field => $field] + $fieldOptions;
                     }
                 @endphp
+                <flux:select wire:model="project_id" label="Contrato" placeholder="Selecciona tu contrato">
+                    @foreach (\App\Models\Project::query()->active()->orderBy('name')->get(['id', 'code', 'name']) as $project)
+                        <flux:select.option value="{{ $project->id }}">{{ $project->label }}</flux:select.option>
+                    @endforeach
+                </flux:select>
                 @if ($fieldOptions !== [])
                     <flux:select wire:model="field" label="Campo" placeholder="Selecciona tu campo" wire:key="profile-field-{{ $management_area }}">
                         @foreach ($fieldOptions as $value => $label)

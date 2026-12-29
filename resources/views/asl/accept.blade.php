@@ -380,7 +380,7 @@
                                 : 'Entiendo y acepto los tiempos de primera respuesta y solución definidos según la prioridad del ticket, en horas hábiles.',
                             'full'  => [
                                 ...$slaDetails,
-                                ['h' => 'Disponibilidad del servicio', 'p' => 'El equipo de soporte atiende de lunes a viernes de 08:00 a 18:00. Los tiempos del SLA solo corren en ese horario: los tickets creados fuera de horario se atienden al siguiente día hábil.'],
+                                ['h' => 'Disponibilidad del servicio', 'p' => 'El equipo de soporte atiende de lunes a viernes de 07:00 a 17:00. Los tiempos del SLA solo corren en ese horario: los tickets creados fuera de horario se atienden al siguiente día hábil.'],
                                 ['h' => 'Pausa por respuesta del solicitante', 'p' => "Mientras el ticket espera tu respuesta (Pendiente cliente), el SLA se pausa. Si no respondes, te enviamos recordatorios y el ticket se cierra a las {$awaitingCloseHours} horas hábiles."],
                                 ['h' => 'Escalamiento', 'p' => 'El sistema vigila cada ticket en horario hábil y registra alertas al 70 % y al 90 % del plazo y al vencerse, para que el supervisor del área de soporte le dé gestión prioritaria.'],
                             ],

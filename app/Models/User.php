@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -24,7 +25,7 @@ use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password', 'azure_id', 'avatar_url', 'department_id', 'last_login_at', 'last_login_ip', 'identification', 'position', 'phone', 'asl_accepted_at', 'management_area', 'field', 'location_zone', 'is_azure_pending', 'azure_first_login_at', 'password_must_change', 'email_verified_at'])]
+#[Fillable(['name', 'email', 'password', 'azure_id', 'avatar_url', 'department_id', 'project_id', 'last_login_at', 'last_login_ip', 'identification', 'position', 'phone', 'asl_accepted_at', 'management_area', 'field', 'location_zone', 'is_azure_pending', 'azure_first_login_at', 'password_must_change', 'email_verified_at'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
 class User extends Authenticatable implements FilamentUser, HasName
 {
@@ -62,6 +63,27 @@ class User extends Authenticatable implements FilamentUser, HasName
     public function requestedTickets(): HasMany
     {
         return $this->hasMany(Ticket::class, 'requester_id');
+    }
+
+    /**
+     * Contrato en el que trabaja la persona (solicitante de tickets).
+     *
+     * @return BelongsTo<Project, $this>
+     */
+    public function project(): BelongsTo
+    {
+        return $this->belongsTo(Project::class);
+    }
+
+    /**
+     * Contratos que atiende el agente: los tickets de quienes trabajan en
+     * ellos se le asignan automáticamente.
+     *
+     * @return BelongsToMany<Project, $this>
+     */
+    public function attendedProjects(): BelongsToMany
+    {
+        return $this->belongsToMany(Project::class)->withTimestamps();
     }
 
     /** @return HasMany<Ticket, $this> */

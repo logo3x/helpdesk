@@ -45,19 +45,19 @@
             <flux:error name="description" />
         </flux:field>
 
-        {{-- Zona y campo del solicitante: se toman del perfil; solo se piden si faltan. --}}
+        {{-- Zona y contrato del solicitante: se toman del perfil; si faltan, son obligatorios. --}}
         @if ($this->needsLocation)
             <div class="space-y-4 rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-500/30 dark:bg-amber-500/10">
                 <div>
                     <flux:heading size="sm">¿Dónde trabajas?</flux:heading>
                     <flux:text class="mt-1 text-sm">
-                        Así el ticket llega al agente de tu zona. Lo guardamos en tu perfil y no te lo volvemos a pedir.
+                        Indica tu zona y tu contrato para que el ticket llegue al agente que te atiende. Lo guardamos en tu perfil y no te lo volvemos a pedir.
                     </flux:text>
                 </div>
 
                 <div class="grid gap-4 sm:grid-cols-2">
                     <flux:field>
-                        <flux:label>Zona</flux:label>
+                        <flux:label>Zona <span class="text-red-500">*</span></flux:label>
                         <flux:select wire:model.live="requester_zone" placeholder="Selecciona tu zona..." :disabled="filled(auth()->user()->management_area)">
                             @foreach ($zoneOptions as $value => $label)
                                 <flux:select.option value="{{ $value }}">{{ $label }}</flux:select.option>
@@ -67,15 +67,25 @@
                     </flux:field>
 
                     <flux:field>
-                        <flux:label>Campo</flux:label>
+                        <flux:label>Contrato <span class="text-red-500">*</span></flux:label>
+                        <flux:select wire:model="requester_project_id" placeholder="Selecciona tu contrato..." :disabled="auth()->user()->project_id !== null">
+                            @foreach ($this->projectOptions as $value => $label)
+                                <flux:select.option value="{{ $value }}">{{ $label }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+                        <flux:error name="requester_project_id" />
+                    </flux:field>
+
+                    <flux:field class="sm:col-span-2">
+                        <flux:label>Campo <span class="text-xs font-normal text-zinc-500">(opcional)</span></flux:label>
                         @if ($this->fieldOptions !== [])
-                            <flux:select wire:model="requester_field" placeholder="Selecciona tu campo..." wire:key="field-{{ $requester_zone }}">
+                            <flux:select wire:model.live="requester_field" placeholder="Selecciona tu campo..." wire:key="field-{{ $requester_zone }}">
                                 @foreach ($this->fieldOptions as $value => $label)
                                     <flux:select.option value="{{ $value }}">{{ $label }}</flux:select.option>
                                 @endforeach
                             </flux:select>
                         @else
-                            <flux:input wire:model="requester_field" placeholder="{{ $requester_zone ? 'Escribe tu campo (opcional)' : 'Primero elige tu zona' }}" :disabled="blank($requester_zone)" />
+                            <flux:input wire:model="requester_field" placeholder="Escribe tu campo" />
                         @endif
                         <flux:error name="requester_field" />
                     </flux:field>
@@ -84,7 +94,11 @@
         @else
             <flux:text class="flex flex-wrap items-center gap-1.5 text-sm">
                 <flux:icon.map-pin class="size-4 text-zinc-400" />
-                Tu ubicación: <strong>{{ auth()->user()->management_area }}</strong> · Campo <strong>{{ auth()->user()->field }}</strong>
+                Tu ubicación: <strong>{{ auth()->user()->management_area }}</strong>
+                · Contrato <strong>{{ auth()->user()->project?->label }}</strong>
+                @if (filled(auth()->user()->field))
+                    · Campo <strong>{{ auth()->user()->field }}</strong>
+                @endif
                 <span class="text-zinc-400">— si cambió, actualízala en
                     <flux:link href="{{ route('profile.edit') }}" wire:navigate>tu perfil</flux:link>.</span>
             </flux:text>

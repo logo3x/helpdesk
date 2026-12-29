@@ -52,16 +52,24 @@ beforeEach(function () {
     // Crear el SLA avisa a los supervisores (SlaConfigObserver): se descarta.
     Notification::fake();
 
-    $this->makeTicket = fn (?User $assignee = null, array $attributes = []): Ticket => Ticket::factory()->create([
-        'department_id' => $this->department->id,
-        'sla_config_id' => $this->slaConfig->id,
-        'priority' => TicketPriority::Media,
-        'assigned_to_id' => $assignee?->id,
-        'first_response_due_at' => now()->addMinutes(100),
-        'resolution_due_at' => now()->addYear(),
-        'created_at' => now(),
-        ...$attributes,
-    ]);
+    $this->makeTicket = function (?User $assignee = null, array $attributes = []): Ticket {
+        $ticket = Ticket::factory()->create([
+            'department_id' => $this->department->id,
+            'sla_config_id' => $this->slaConfig->id,
+            'priority' => TicketPriority::Media,
+            'assigned_to_id' => $assignee?->id,
+            'first_response_due_at' => now()->addMinutes(100),
+            'resolution_due_at' => now()->addYear(),
+            'created_at' => now(),
+            ...$attributes,
+        ]);
+
+        // Crear el ticket ya asignado avisa al agente (TicketObserver): se descarta
+        // para contar solo las alertas SLA.
+        Notification::fake();
+
+        return $ticket;
+    };
 });
 
 /**

@@ -24,6 +24,7 @@ trait ProfileValidationRules
             'phone' => ['nullable', 'string', 'max:30'],
             'management_area' => ['nullable', Rule::in(ManagementArea::values())],
             'field' => ['nullable', 'string', 'max:100'],
+            'project_id' => ['nullable', 'integer', Rule::exists('projects', 'id')],
             'location_zone' => ['nullable', 'string', 'max:100'],
         ];
     }

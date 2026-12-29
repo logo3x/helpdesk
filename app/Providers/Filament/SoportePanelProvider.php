@@ -54,6 +54,7 @@ class SoportePanelProvider extends PanelProvider
             // Tema propio: compila las clases Tailwind de las vistas a medida.
             ->viteTheme('resources/css/filament/admin/theme.css')
             ->renderHook(PanelsRenderHook::BODY_END, fn (): View => view('filament.hooks.expand-active-group'))
+            ->renderHook(PanelsRenderHook::BODY_END, fn (): View => view('filament.hooks.refresh-notifications'))
             ->colors([
                 'primary' => Color::Sky,
             ])

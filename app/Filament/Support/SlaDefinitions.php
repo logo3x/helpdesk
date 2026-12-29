@@ -22,7 +22,7 @@ final class SlaDefinitions
     /** Porcentaje de cumplimiento a partir del cual el semáforo es ámbar. */
     public const COMPLIANCE_WARNING = 70;
 
-    public const BUSINESS_HOURS = 'de lunes a viernes, 08:00-18:00';
+    public const BUSINESS_HOURS = 'de lunes a viernes, 07:00-17:00';
 
     /**
      * @return array<string, string>

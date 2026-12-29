@@ -146,4 +146,18 @@ return [
         'enabled' => (bool) env('TICKETS_ZONE_ASSIGNMENT', true),
         'roles' => ['agente_soporte'],
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Horario de atención (reloj del SLA)
+    |--------------------------------------------------------------------------
+    |
+    | El SLA solo cuenta minutos de lunes a viernes entre 'start' y 'end'
+    | (horas en punto, zona horaria de la app). Un ticket creado fuera de
+    | ese horario empieza a contar al inicio de la siguiente jornada.
+    */
+    'business_hours' => [
+        'start' => (int) env('SLA_WORK_START', 7),
+        'end' => (int) env('SLA_WORK_END', 17),
+    ],
 ];

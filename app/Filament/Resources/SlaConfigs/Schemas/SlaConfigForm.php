@@ -43,7 +43,7 @@ class SlaConfigForm
                     ]),
 
                 Section::make('Tiempos (minutos hábiles)')
-                    ->description('Se cuentan de lunes a viernes, de 8:00 a 18:00. 60 = 1 h y 600 = 1 día hábil. El tiempo en «Pendiente cliente» no cuenta.')
+                    ->description('Se cuentan de lunes a viernes, de 7:00 a 17:00. 60 = 1 h y 600 = 1 día hábil. El tiempo en «Pendiente cliente» no cuenta.')
                     ->columns(2)
                     ->schema([
                         TextInput::make('first_response_minutes')

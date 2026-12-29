@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Users\Schemas;
 
 use App\Enums\ManagementArea;
+use App\Models\Project;
 use App\Models\User;
 use App\Models\WorkField;
 use Filament\Forms\Components\Placeholder;
@@ -11,6 +12,7 @@ use Filament\Forms\Components\TextInput;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Hash;
 
 class UserForm
@@ -141,6 +143,16 @@ class UserForm
                     ->live()
                     ->placeholder('Selecciona una gerencia'),
 
+                Select::make('project_id')
+                    ->label('Contrato')
+                    ->relationship('project', 'name', fn (Builder $query) => $query->where('is_active', true)->orderBy('name'))
+                    ->getOptionLabelFromRecordUsing(fn (Project $record): string => $record->label)
+                    ->searchable(['code', 'name'])
+                    ->preload()
+                    ->native(false)
+                    ->placeholder('Selecciona un contrato')
+                    ->helperText('Contrato en el que trabaja. Sus tickets van a los agentes de ese contrato.'),
+
                 Select::make('field')
                     ->label('Campo')
                     ->options(function (Get $get, ?string $state): array {
@@ -159,6 +171,17 @@ class UserForm
                     ->label('Ubicación')
                     ->placeholder('Ej: Bodega central, Piso 3')
                     ->maxLength(100),
+
+                Select::make('attendedProjects')
+                    ->label('Contratos que atiende')
+                    ->relationship('attendedProjects', 'name', fn (Builder $query) => $query->where('is_active', true)->orderBy('name'))
+                    ->getOptionLabelFromRecordUsing(fn (Project $record): string => $record->label)
+                    ->multiple()
+                    ->searchable(['code', 'name'])
+                    ->preload()
+                    ->native(false)
+                    ->columnSpanFull()
+                    ->helperText('Solo para agentes: los tickets de quienes trabajan en estos contratos se le asignan automáticamente.'),
             ])
             ->columns(2);
     }

@@ -32,28 +32,46 @@ describe('business minutes calculation', function () {
     });
 
     it('excludes weekend days', function () {
-        $friday = Carbon::parse('2026-04-17 17:00:00'); // Friday 5pm
-        $monday = Carbon::parse('2026-04-20 09:00:00'); // Monday 9am
+        $friday = Carbon::parse('2026-04-17 16:00:00'); // Friday 4pm
+        $monday = Carbon::parse('2026-04-20 08:00:00'); // Monday 8am
 
-        // Friday: 1 hr (17:00-18:00) + Monday: 1 hr (08:00-09:00)
+        // Friday: 1 hr (16:00-17:00) + Monday: 1 hr (07:00-08:00)
         expect($this->sla->businessMinutesBetween($friday, $monday))->toBe(120);
     });
 
     it('excludes time outside business hours', function () {
-        $from = Carbon::parse('2026-04-14 06:00:00'); // Before work
+        $from = Carbon::parse('2026-04-14 05:00:00'); // Before work
         $until = Carbon::parse('2026-04-14 20:00:00'); // After work
 
-        // Only 08:00-18:00 = 600 minutes
+        // Only 07:00-17:00 = 600 minutes
         expect($this->sla->businessMinutesBetween($from, $until))->toBe(600);
     });
 
     it('spans multiple business days', function () {
-        $from = Carbon::parse('2026-04-14 08:00:00'); // Tuesday start
-        $until = Carbon::parse('2026-04-16 18:00:00'); // Thursday end
+        $from = Carbon::parse('2026-04-14 07:00:00'); // Tuesday start
+        $until = Carbon::parse('2026-04-16 17:00:00'); // Thursday end
 
         // 3 full days × 600 = 1800
         expect($this->sla->businessMinutesBetween($from, $until))->toBe(1800);
     });
+});
+
+it('un ticket creado el domingo empieza a contar el lunes a las 7:00', function () {
+    $sunday = Carbon::parse('2026-12-27 15:00:00'); // domingo
+    $mondayNine = Carbon::parse('2026-12-28 09:00:00');
+
+    expect($this->sla->businessMinutesBetween($sunday, $mondayNine))->toBe(120)
+        ->and($this->sla->addBusinessMinutes($sunday, 120)->format('Y-m-d H:i'))->toBe('2026-12-28 09:00')
+        ->and($this->sla->addBusinessMinutes($sunday, 1200)->format('Y-m-d H:i'))->toBe('2026-12-29 17:00');
+});
+
+it('el horario de atención se puede cambiar por configuración', function () {
+    config(['tickets.business_hours' => ['start' => 8, 'end' => 18]]);
+
+    $from = Carbon::parse('2026-04-14 05:00:00');
+    $until = Carbon::parse('2026-04-14 08:30:00');
+
+    expect($this->sla->businessMinutesBetween($from, $until))->toBe(30);
 });
 
 describe('addBusinessMinutes', function () {
@@ -65,19 +83,19 @@ describe('addBusinessMinutes', function () {
     });
 
     it('rolls over to next business day', function () {
-        $start = Carbon::parse('2026-04-14 17:00:00'); // 1hr left in day
+        $start = Carbon::parse('2026-04-14 16:00:00'); // 1hr left in day
         $result = $this->sla->addBusinessMinutes($start, 120); // need 2 hrs
 
-        // 1hr today, 1hr tomorrow: next day 09:00
-        expect($result->format('Y-m-d H:i'))->toBe('2026-04-15 09:00');
+        // 1hr today, 1hr tomorrow: next day 08:00
+        expect($result->format('Y-m-d H:i'))->toBe('2026-04-15 08:00');
     });
 
     it('skips weekends', function () {
-        $friday = Carbon::parse('2026-04-17 17:00:00'); // 1hr left
+        $friday = Carbon::parse('2026-04-17 16:00:00'); // 1hr left
         $result = $this->sla->addBusinessMinutes($friday, 120); // 2 hrs
 
         // 1hr Friday + skip Sat+Sun + 1hr Monday
-        expect($result->format('Y-m-d H:i'))->toBe('2026-04-20 09:00');
+        expect($result->format('Y-m-d H:i'))->toBe('2026-04-20 08:00');
     });
 });
 

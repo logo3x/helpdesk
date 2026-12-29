@@ -10,6 +10,7 @@ use App\Enums\TicketUrgency;
 use App\Filament\Soporte\Resources\Tickets\Schemas\TicketViewInfolist;
 use App\Models\Category;
 use App\Models\Department;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\User;
 use App\Models\WorkField;
@@ -177,6 +178,14 @@ class TicketsTable
                     ->label('Campo')
                     ->options(fn (): array => WorkField::query()->orderBy('name')->pluck('name', 'name')->all())
                     ->searchable()
+                    ->multiple(),
+
+                SelectFilter::make('requester_project_id')
+                    ->label('Contrato')
+                    ->relationship('requesterProject', 'name')
+                    ->getOptionLabelFromRecordUsing(fn (Project $record): string => $record->label)
+                    ->searchable()
+                    ->preload()
                     ->multiple(),
 
                 Filter::make('my_zone')

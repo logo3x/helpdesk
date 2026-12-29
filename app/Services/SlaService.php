@@ -15,17 +15,12 @@ use Illuminate\Database\Eloquent\Collection;
 /**
  * SLA engine — computes due dates, elapsed business time, and breach detection.
  *
- * Business hours: America/Bogota, Mon-Fri 08:00-18:00 (600 min/day).
- * Configurable via config('app.timezone') and constants below.
+ * Horario hábil: lunes a viernes, de config('tickets.business_hours')
+ * (por defecto 07:00 a 17:00) en la zona horaria de la app. Fuera de ese
+ * horario y los fines de semana el reloj del SLA no corre.
  */
 class SlaService
 {
-    protected const WORK_START = 8;  // 08:00
-
-    protected const WORK_END = 18;   // 18:00
-
-    protected const MINUTES_PER_DAY = 600; // 10 hours × 60
-
     /**
      * Attach the matching SLA config to a ticket and compute due dates.
      * Called from TicketService::create() after ticket is persisted.
@@ -70,8 +65,8 @@ class SlaService
 
         while ($cursor->lt($until)) {
             if ($this->isBusinessDay($cursor)) {
-                $dayStart = $cursor->copy()->setTime(self::WORK_START, 0);
-                $dayEnd = $cursor->copy()->setTime(self::WORK_END, 0);
+                $dayStart = $cursor->copy()->setTime($this->workStart(), 0);
+                $dayEnd = $cursor->copy()->setTime($this->workEnd(), 0);
 
                 $effectiveStart = $cursor->max($dayStart);
                 $effectiveEnd = $until->min($dayEnd);
@@ -81,7 +76,7 @@ class SlaService
                 }
             }
 
-            $cursor = $cursor->copy()->addDay()->setTime(self::WORK_START, 0);
+            $cursor = $cursor->copy()->addDay()->setTime($this->workStart(), 0);
         }
 
         return $minutes;
@@ -100,16 +95,16 @@ class SlaService
 
         while ($remaining > 0) {
             if (! $this->isBusinessDay($cursor)) {
-                $cursor = $cursor->copy()->addDay()->setTime(self::WORK_START, 0);
+                $cursor = $cursor->copy()->addDay()->setTime($this->workStart(), 0);
 
                 continue;
             }
 
-            $dayEnd = $cursor->copy()->setTime(self::WORK_END, 0);
+            $dayEnd = $cursor->copy()->setTime($this->workEnd(), 0);
             $availableToday = (int) $cursor->diffInMinutes($dayEnd);
 
             if ($availableToday <= 0) {
-                $cursor = $cursor->copy()->addDay()->setTime(self::WORK_START, 0);
+                $cursor = $cursor->copy()->addDay()->setTime($this->workStart(), 0);
 
                 continue;
             }
@@ -119,7 +114,7 @@ class SlaService
             }
 
             $remaining -= $availableToday;
-            $cursor = $cursor->copy()->addDay()->setTime(self::WORK_START, 0);
+            $cursor = $cursor->copy()->addDay()->setTime($this->workStart(), 0);
         }
 
         return $cursor;
@@ -373,6 +368,18 @@ class SlaService
         return $rest > 0 ? "{$hours} h {$rest} min" : "{$hours} h";
     }
 
+    /** Hora de inicio de la jornada (0-23). */
+    public function workStart(): int
+    {
+        return (int) config('tickets.business_hours.start', 7);
+    }
+
+    /** Hora de fin de la jornada (1-24); el reloj corre hasta esa hora en punto. */
+    public function workEnd(): int
+    {
+        return (int) config('tickets.business_hours.end', 17);
+    }
+
     protected function isBusinessDay(CarbonInterface $date): bool
     {
         return $date->isWeekday();
@@ -382,17 +389,17 @@ class SlaService
     {
         // Move to next weekday if on weekend
         while (! $this->isBusinessDay($cursor)) {
-            $cursor = $cursor->copy()->addDay()->setTime(self::WORK_START, 0);
+            $cursor = $cursor->copy()->addDay()->setTime($this->workStart(), 0);
         }
 
         // Before business hours → move to start
-        if ($cursor->hour < self::WORK_START) {
-            return $cursor->setTime(self::WORK_START, 0);
+        if ($cursor->hour < $this->workStart()) {
+            return $cursor->setTime($this->workStart(), 0);
         }
 
         // After business hours → move to next day start
-        if ($cursor->hour >= self::WORK_END) {
-            return $cursor->copy()->addDay()->setTime(self::WORK_START, 0);
+        if ($cursor->hour >= $this->workEnd()) {
+            return $cursor->copy()->addDay()->setTime($this->workStart(), 0);
         }
 
         return $cursor;

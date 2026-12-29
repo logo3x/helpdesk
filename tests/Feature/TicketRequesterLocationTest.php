@@ -4,6 +4,7 @@ use App\Filament\Resources\WorkFields\Pages\CreateWorkField;
 use App\Filament\Resources\WorkFields\Pages\ListWorkFields;
 use App\Filament\Soporte\Resources\Tickets\Pages\ListTickets;
 use App\Livewire\Portal\CreateTicket;
+use App\Models\Asset;
 use App\Models\Department;
 use App\Models\Project;
 use App\Models\Ticket;
@@ -49,7 +50,7 @@ it('guarda en el ticket la zona y el campo del perfil del solicitante', function
         ->and($ticket->requesterContractLabel())->toBe('499015105 · PERENCO CARUPANA');
 });
 
-it('en el portal pide zona y campo si el perfil no los tiene y los guarda en el perfil', function () {
+it('en el portal exige zona y contrato si el perfil no los tiene y los guarda en el perfil', function () {
     $requester = ($this->makeUser)('usuario_final');
 
     Livewire::actingAs($requester)
@@ -58,37 +59,110 @@ it('en el portal pide zona y campo si el perfil no los tiene y los guarda en el 
         ->set('subject', 'No abre el correo')
         ->set('description', 'Desde esta mañana no abre Outlook.')
         ->call('save')
-        ->assertHasErrors(['requester_zone' => 'required'])
+        ->assertHasErrors(['requester_zone' => 'required', 'requester_project_id' => 'required'])
         ->set('requester_zone', 'Zona 3')
-        ->set('requester_field', 'SAN MARTIN')
-        ->call('save')
-        ->assertHasErrors(['requester_field'])
         ->set('requester_field', 'PORE')
+        ->assertSet('requester_project_id', $this->project->id)
         ->call('save')
         ->assertHasNoErrors();
 
     $ticket = Ticket::sole();
+    $requester->refresh();
 
     expect($ticket->requester_zone)->toBe('Zona 3')
         ->and($ticket->requester_field)->toBe('PORE')
-        ->and($requester->fresh()->management_area)->toBe('Zona 3')
-        ->and($requester->fresh()->field)->toBe('PORE');
+        ->and($ticket->requester_project_id)->toBe($this->project->id)
+        ->and($requester->management_area)->toBe('Zona 3')
+        ->and($requester->project_id)->toBe($this->project->id);
 });
 
-it('en el portal no pide nada si el perfil ya tiene zona y campo', function () {
-    $requester = ($this->makeUser)('usuario_final', ['management_area' => 'Zona 1', 'field' => 'SAN MARTIN']);
+it('en el portal el campo es opcional pero la zona y el contrato no', function () {
+    $requester = ($this->makeUser)('usuario_final', ['management_area' => 'Zona 1']);
+
+    Livewire::actingAs($requester)
+        ->test(CreateTicket::class)
+        ->assertSee('¿Dónde trabajas?')
+        ->set('subject', 'No abre el correo')
+        ->set('description', 'Desde esta mañana no abre Outlook.')
+        ->call('save')
+        ->assertHasErrors(['requester_project_id' => 'required'])
+        ->assertHasNoErrors(['requester_zone', 'requester_field'])
+        ->set('requester_project_id', $this->project->id)
+        ->call('save')
+        ->assertHasNoErrors();
+
+    expect(Ticket::sole()->requester_project_id)->toBe($this->project->id);
+});
+
+it('en el portal no pide nada si el perfil ya tiene zona y contrato', function () {
+    $requester = ($this->makeUser)('usuario_final', ['management_area' => 'Zona 1', 'field' => 'SAN MARTIN', 'project_id' => $this->project->id]);
 
     Livewire::actingAs($requester)
         ->test(CreateTicket::class)
         ->assertDontSee('¿Dónde trabajas?')
-        ->assertSee('SAN MARTIN')
+        ->assertSee('PERENCO CARUPANA')
         ->set('subject', 'No abre el correo')
         ->set('description', 'Desde esta mañana no abre Outlook.')
         ->call('save')
         ->assertHasNoErrors();
 
-    expect(Ticket::sole()->only(['requester_zone', 'requester_field']))
-        ->toBe(['requester_zone' => 'Zona 1', 'requester_field' => 'SAN MARTIN']);
+    expect(Ticket::sole()->only(['requester_zone', 'requester_field', 'requester_project_id']))
+        ->toBe(['requester_zone' => 'Zona 1', 'requester_field' => 'SAN MARTIN', 'requester_project_id' => $this->project->id]);
+});
+
+it('asigna al agente del contrato del solicitante antes que al de la zona', function () {
+    ($this->makeUser)('agente_soporte', ['management_area' => 'Zona 3']);
+    $contractAgent = ($this->makeUser)('agente_soporte', ['management_area' => 'Zona 5']);
+    $contractAgent->attendedProjects()->attach($this->project);
+
+    $requester = ($this->makeUser)('usuario_final', ['management_area' => 'Zona 3', 'project_id' => $this->project->id]);
+
+    $ticket = app(TicketService::class)->create($requester, [
+        'subject' => 'Sin red',
+        'description' => 'No hay red en la oficina.',
+        'department_id' => $this->department->id,
+    ]);
+
+    expect($ticket->fresh()->assigned_to_id)->toBe($contractAgent->id);
+    Notification::assertSentTo($contractAgent, TicketAssignedNotification::class);
+});
+
+it('si el contrato no tiene agente, asigna por zona; el contrato puede salir de los equipos asignados', function () {
+    $zoneAgent = ($this->makeUser)('agente_soporte', ['management_area' => 'Zona 3']);
+    $otherProject = Project::create(['code' => '62010905100', 'name' => 'GRANTIERRA VMM', 'is_active' => true]);
+    $requester = ($this->makeUser)('usuario_final', ['management_area' => 'Zona 3']);
+    Asset::factory()->create(['user_id' => $requester->id, 'project_id' => $otherProject->id]);
+
+    $ticket = app(TicketService::class)->create($requester, [
+        'subject' => 'Sin red',
+        'description' => 'No hay red en la oficina.',
+        'department_id' => $this->department->id,
+    ]);
+
+    expect($ticket->fresh()->requester_project_id)->toBe($otherProject->id)
+        ->and($ticket->fresh()->assigned_to_id)->toBe($zoneAgent->id);
+});
+
+it('avisa al nuevo responsable cuando el coordinador reasigna desde cualquier lado, menos si se asigna a sí mismo', function () {
+    $coordinator = ($this->makeUser)('supervisor_soporte');
+    $agent = ($this->makeUser)('agente_soporte');
+    $ticket = Ticket::factory()->create(['department_id' => $this->department->id]);
+
+    $this->actingAs($coordinator);
+    $ticket->update(['assigned_to_id' => $agent->id]);
+
+    Notification::assertSentToTimes($agent, TicketAssignedNotification::class, 1);
+
+    $ticket->update(['assigned_to_id' => $coordinator->id]);
+
+    Notification::assertNotSentTo($coordinator, TicketAssignedNotification::class);
+});
+
+it('el panel de soporte refresca la campanita al volver a la pestaña', function () {
+    $this->actingAs(($this->makeUser)('agente_soporte'))
+        ->get('/soporte')
+        ->assertOk()
+        ->assertSee('databaseNotificationsSent', escape: false);
 });
 
 it('asigna el ticket al agente de la zona con menos tickets abiertos', function () {

@@ -4,6 +4,7 @@ use App\Livewire\Portal\CreateTicket;
 use App\Livewire\Portal\KbShow;
 use App\Livewire\Portal\ViewTicket;
 use App\Models\KbArticle;
+use App\Models\Project;
 use App\Models\Ticket;
 use App\Models\TicketComment;
 use App\Models\User;
@@ -19,8 +20,11 @@ beforeEach(function () {
     Storage::fake('local');
     Storage::fake('public');
 
-    // Con zona y campo en el perfil el formulario no los pide.
-    $this->requester = User::factory()->create(['management_area' => 'Zona 1', 'field' => 'PORE']);
+    // Con zona y contrato en el perfil el formulario no los pide.
+    $this->requester = User::factory()->create([
+        'management_area' => 'Zona 1',
+        'project_id' => Project::create(['code' => '100', 'name' => 'CONTRATO PRUEBA', 'is_active' => true])->id,
+    ]);
     $this->requester->assignRole('usuario_final');
 });
 

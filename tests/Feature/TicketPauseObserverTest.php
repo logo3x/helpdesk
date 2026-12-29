@@ -80,18 +80,18 @@ it('no recalcula paused_at si el ticket ya estaba en pendiente_cliente', functio
 });
 
 it('pausas fuera de horario hábil no suman al paused_minutes', function () {
-    // Viernes 17:30 → Lunes 09:00. Solo 30 min hábiles (Vie 17:30-18:00).
-    Carbon::setTestNow('2026-06-05 17:30:00'); // Viernes 5:30 PM
+    // Viernes 16:30 → Lunes 08:00. Jornada de 07:00 a 17:00.
+    Carbon::setTestNow('2026-06-05 16:30:00'); // Viernes 4:30 PM
     $ticket = Ticket::factory()->create([
         'status' => TicketStatus::EnProgreso,
         'paused_minutes' => 0,
     ]);
     $ticket->update(['status' => TicketStatus::PendienteCliente]);
 
-    Carbon::setTestNow('2026-06-08 09:00:00'); // Lunes 9 AM
+    Carbon::setTestNow('2026-06-08 08:00:00'); // Lunes 8 AM
     $ticket->update(['status' => TicketStatus::EnProgreso]);
 
-    // Viernes 17:30-18:00 = 30 min + Lunes 08:00-09:00 = 60 min = 90 min hábiles.
+    // Viernes 16:30-17:00 = 30 min + Lunes 07:00-08:00 = 60 min = 90 min hábiles.
     expect($ticket->fresh()->paused_minutes)->toBe(90);
 
     Carbon::setTestNow();

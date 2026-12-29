@@ -213,7 +213,7 @@
             <p>
                 Cada ticket toma, según su <strong>departamento y prioridad</strong>, una política SLA con dos límites:
                 <strong>primera respuesta</strong> y <strong>resolución</strong>. Los límites se cuentan en
-                <strong>horas hábiles</strong> (lunes a viernes, 8:00 a 18:00, hora de Bogotá). Las noches, fines de semana y el tiempo
+                <strong>horas hábiles</strong> (lunes a viernes, 7:00 a 17:00, hora de Bogotá). Las noches, fines de semana y el tiempo
                 en estado <em>Pendiente cliente</em> no cuentan.
             </p>
             <p>

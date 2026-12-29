@@ -33,6 +33,11 @@ class ProjectsTable
                     ->label('Cliente')
                     ->searchable()
                     ->placeholder('—'),
+                TextColumn::make('agents.name')
+                    ->label('Agentes que lo atienden')
+                    ->badge()
+                    ->color('success')
+                    ->placeholder('Sin agentes'),
                 TextColumn::make('assets_count')
                     ->label('Activos')
                     ->counts('assets')

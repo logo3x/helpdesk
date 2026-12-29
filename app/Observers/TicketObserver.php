@@ -4,6 +4,8 @@ namespace App\Observers;
 
 use App\Enums\TicketStatus;
 use App\Models\Ticket;
+use App\Models\User;
+use App\Notifications\TicketAssignedNotification;
 use App\Services\SlaService;
 
 /**
@@ -20,6 +22,40 @@ use App\Services\SlaService;
  */
 class TicketObserver
 {
+    /** Ticket creado ya asignado (desde /soporte o por asignación automática). */
+    public function created(Ticket $ticket): void
+    {
+        if ($ticket->assigned_to_id !== null) {
+            $this->notifyAssignee($ticket);
+        }
+    }
+
+    /**
+     * Cambio de responsable por cualquier camino (botón Asignar, formulario
+     * de edición, Tomar, asignación automática): siempre se avisa al nuevo.
+     */
+    public function updated(Ticket $ticket): void
+    {
+        if ($ticket->wasChanged('assigned_to_id') && $ticket->assigned_to_id !== null) {
+            $this->notifyAssignee($ticket);
+        }
+    }
+
+    /**
+     * Correo y campanita al nuevo responsable. No se avisa a quien se asigna
+     * a sí mismo, y el envío espera a que se confirme la transacción.
+     */
+    protected function notifyAssignee(Ticket $ticket): void
+    {
+        if ((int) $ticket->assigned_to_id === (int) auth()->id()) {
+            return;
+        }
+
+        $assignee = User::query()->find($ticket->assigned_to_id);
+
+        $assignee?->notify((new TicketAssignedNotification($ticket))->afterCommit());
+    }
+
     public function updating(Ticket $ticket): void
     {
         if (! $ticket->isDirty('status')) {

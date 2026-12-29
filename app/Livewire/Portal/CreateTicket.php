@@ -7,6 +7,7 @@ use App\Enums\TicketImpact;
 use App\Enums\TicketPriority;
 use App\Enums\TicketUrgency;
 use App\Models\Category;
+use App\Models\Project;
 use App\Models\User;
 use App\Models\WorkField;
 use App\Services\TicketAttachmentService;
@@ -42,8 +43,11 @@ class CreateTicket extends Component
     /** Zona del solicitante (gerencia); se pide solo si el perfil no la tiene. */
     public string $requester_zone = '';
 
-    /** Campo del solicitante; se pide solo si el perfil no lo tiene. */
+    /** Campo del solicitante (opcional); se pide junto con la zona y el contrato. */
     public string $requester_field = '';
+
+    /** Contrato del solicitante; obligatorio si el perfil no lo tiene. */
+    public ?int $requester_project_id = null;
 
     public function mount(): void
     {
@@ -51,14 +55,38 @@ class CreateTicket extends Component
 
         $this->requester_zone = (string) ($user->management_area ?? '');
         $this->requester_field = (string) ($user->field ?? '');
+        $this->requester_project_id = $user->project_id;
     }
 
-    /** True si falta la zona o el campo en el perfil y hay que pedirlos. */
+    /** True si falta la zona o el contrato en el perfil y hay que pedirlos. */
     public function getNeedsLocationProperty(): bool
     {
         $user = $this->requester();
 
-        return blank($user->management_area) || blank($user->field);
+        return blank($user->management_area) || $user->project_id === null;
+    }
+
+    /**
+     * Contratos activos para el select: id => "código · nombre".
+     *
+     * @return array<int, string>
+     */
+    public function getProjectOptionsProperty(): array
+    {
+        return Project::query()
+            ->active()
+            ->orderBy('name')
+            ->get(['id', 'code', 'name'])
+            ->mapWithKeys(fn (Project $project): array => [$project->id => $project->label])
+            ->all();
+    }
+
+    /** Al elegir un campo ligado a un contrato, se propone ese contrato. */
+    public function updatedRequesterField(): void
+    {
+        if ($this->requester_project_id === null) {
+            $this->requester_project_id = WorkField::findByName($this->requester_field)?->project_id;
+        }
     }
 
     /**
@@ -96,8 +124,8 @@ class CreateTicket extends Component
     }
 
     /**
-     * Reglas de zona y campo: solo aplican si el perfil no los tiene. El
-     * campo es obligatorio cuando la zona tiene campos en el catálogo.
+     * Reglas de ubicación: solo aplican si al perfil le falta la zona o el
+     * contrato. Zona y contrato son obligatorios; el campo es opcional.
      *
      * @return array<string, mixed>
      */
@@ -107,12 +135,11 @@ class CreateTicket extends Component
             return [];
         }
 
-        $hasFields = $this->fieldOptions !== [];
-
         return [
             'requester_zone' => ['required', Rule::enum(ManagementArea::class)],
-            'requester_field' => $hasFields
-                ? ['required', 'string', Rule::in(array_keys($this->fieldOptions))]
+            'requester_project_id' => ['required', 'integer', Rule::exists('projects', 'id')->where('is_active', true)],
+            'requester_field' => $this->fieldOptions !== []
+                ? ['nullable', 'string', Rule::in(array_keys($this->fieldOptions))]
                 : ['nullable', 'string', 'max:100'],
         ];
     }
@@ -140,6 +167,7 @@ class CreateTicket extends Component
             'attachments.*' => 'adjunto',
             'requester_zone' => 'zona',
             'requester_field' => 'campo',
+            'requester_project_id' => 'contrato',
         ];
     }
 

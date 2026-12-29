@@ -7,6 +7,7 @@ use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
 use App\Enums\TicketUrgency;
 use App\Jobs\SendSatisfactionSurveyJob;
+use App\Models\Asset;
 use App\Models\Category;
 use App\Models\Department;
 use App\Models\Ticket;
@@ -14,7 +15,6 @@ use App\Models\TicketComment;
 use App\Models\TicketCounter;
 use App\Models\User;
 use App\Models\WorkField;
-use App\Notifications\TicketAssignedNotification;
 use App\Notifications\TicketCreatedNotification;
 use App\Notifications\TicketReceivedFromTransferNotification;
 use App\Notifications\TicketReopenedNotification;
@@ -59,16 +59,18 @@ class TicketService
      *     assigned_to_id?: int|null,
      *     requester_zone?: string|null,
      *     requester_field?: string|null,
+     *     requester_project_id?: int|null,
      * }  $data
      */
     public function create(User $requester, array $data): Ticket
     {
         [$requesterZone, $requesterField] = $this->resolveRequesterLocation($requester, $data);
+        $requesterProjectId = $this->resolveRequesterProjectId($requester, $requesterField, $data['requester_project_id'] ?? null);
         $impact = $this->normaliseImpact($data['impact'] ?? TicketImpact::Medio);
         $urgency = $this->normaliseUrgency($data['urgency'] ?? TicketUrgency::Media);
         $priority = TicketPriority::fromMatrix($impact, $urgency);
 
-        $ticket = DB::transaction(function () use ($requester, $data, $impact, $urgency, $priority, $requesterZone, $requesterField): Ticket {
+        $ticket = DB::transaction(function () use ($requester, $data, $impact, $urgency, $priority, $requesterZone, $requesterField, $requesterProjectId): Ticket {
             // El depto del ticket se deriva de la categoría elegida
             // (cada categoría pertenece a un depto). Fallback al depto
             // explícito del payload, y luego al depto del solicitante.
@@ -96,6 +98,7 @@ class TicketService
                 'requester_id' => $requester->id,
                 'requester_zone' => $requesterZone,
                 'requester_field' => $requesterField,
+                'requester_project_id' => $requesterProjectId,
                 'assigned_to_id' => $data['assigned_to_id'] ?? null,
                 'department_id' => $departmentId,
                 'category_id' => $categoryId,
@@ -108,10 +111,10 @@ class TicketService
         $requester->notify(new TicketCreatedNotification($ticket));
 
         if ($ticket->assigned_to_id === null) {
-            $zoneAgent = app(TicketZoneAssigner::class)->agentFor($ticket);
+            $autoAgent = app(TicketAutoAssigner::class)->agentFor($ticket);
 
-            if ($zoneAgent !== null) {
-                $this->assign($ticket, $zoneAgent, autoComment: false);
+            if ($autoAgent !== null) {
+                $this->assign($ticket, $autoAgent, autoComment: false);
             }
         }
 
@@ -146,6 +149,33 @@ class TicketService
         }
 
         return [$zone, $field];
+    }
+
+    /**
+     * Contrato del solicitante, en este orden: el elegido en el formulario,
+     * el de su perfil, el de su campo en el catálogo y el de los equipos que
+     * tiene asignados en el inventario (el más reciente). Si el perfil no
+     * lo tenía y llegó del formulario, se guarda en el perfil.
+     */
+    protected function resolveRequesterProjectId(User $requester, ?string $field, mixed $formProjectId = null): ?int
+    {
+        $formProjectId = filled($formProjectId) ? (int) $formProjectId : null;
+
+        if ($formProjectId !== null && $requester->project_id === null) {
+            $requester->forceFill(['project_id' => $formProjectId])->save();
+        }
+
+        $projectId = $formProjectId ?? $requester->project_id;
+
+        $projectId ??= WorkField::findByName($field)?->project_id;
+
+        $projectId ??= Asset::query()
+            ->where('user_id', $requester->id)
+            ->whereNotNull('project_id')
+            ->latest('updated_at')
+            ->value('project_id');
+
+        return $projectId !== null ? (int) $projectId : null;
     }
 
     /**
@@ -214,7 +244,7 @@ class TicketService
             $this->markFirstResponse($ticket);
         }
 
-        $assignee->notify(new TicketAssignedNotification($ticket));
+        // El aviso al nuevo responsable lo envía TicketObserver.
 
         return $ticket;
     }

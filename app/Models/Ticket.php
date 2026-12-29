@@ -61,6 +61,7 @@ class Ticket extends Model implements HasMedia
         'requester_id',
         'requester_zone',
         'requester_field',
+        'requester_project_id',
         'assigned_to_id',
         'department_id',
         'category_id',
@@ -118,9 +119,22 @@ class Ticket extends Model implements HasMedia
         return $parts === [] ? null : implode(' · ', $parts);
     }
 
-    /** Contrato ligado al campo del solicitante en el catálogo, o null. */
+    /** @return BelongsTo<Project, $this> */
+    public function requesterProject(): BelongsTo
+    {
+        return $this->belongsTo(Project::class, 'requester_project_id');
+    }
+
+    /**
+     * Contrato del solicitante: el guardado en el ticket o, en tickets
+     * anteriores, el ligado a su campo en el catálogo. Null si no hay.
+     */
     public function requesterContractLabel(): ?string
     {
+        if ($this->requester_project_id !== null) {
+            return $this->requesterProject?->label;
+        }
+
         if (blank($this->requester_field)) {
             return null;
         }
